@@ -1,0 +1,18 @@
+#!/bin/sh
+# Maven Wrapper Script
+
+MAVEN_VERSION=3.9.6
+MAVEN_HOME="${HOME}/.m2/wrapper/dists/apache-maven-${MAVEN_VERSION}-bin"
+MAVEN_CMD="${MAVEN_HOME}/bin/mvn"
+
+if [ ! -f "${MAVEN_CMD}" ]; then
+    echo "Downloading Maven ${MAVEN_VERSION}..."
+    mkdir -p "${MAVEN_HOME}"
+    cd "${MAVEN_HOME}"
+    curl -fsSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.zip" -o maven.zip
+    unzip -q maven.zip
+    mv apache-maven-${MAVEN_VERSION}/* .
+    rm -rf apache-maven-${MAVEN_VERSION} maven.zip
+fi
+
+exec "${MAVEN_CMD}" "$@"

@@ -1,0 +1,85 @@
+package com.tripsync.trip;
+
+import com.tripsync.common.ApiResponse;
+import com.tripsync.common.PageResponse;
+import com.tripsync.auth.UserPrincipal;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1/trips")
+@RequiredArgsConstructor
+public class TripController {
+
+    private final TripService tripService;
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<TripResponse>> createTrip(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody TripCreateRequest request) {
+        TripResponse response = tripService.createTrip(principal.getUserId(), request);
+        return ResponseEntity.ok(ApiResponse.success(response, "Trip created successfully"));
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<PageResponse<TripResponse>>> getMyTrips(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.fromString(sortDir), sortBy));
+        PageResponse<TripResponse> response = tripService.getMyTrips(principal.getUserId(), pageable);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/created")
+    public ResponseEntity<ApiResponse<PageResponse<TripResponse>>> getCreatedTrips(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        PageResponse<TripResponse> response = tripService.getCreatedTrips(principal.getUserId(), pageable);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/{tripId}")
+    public ResponseEntity<ApiResponse<TripResponse>> getTrip(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId) {
+        TripResponse response = tripService.getTrip(tripId, principal.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PatchMapping("/{tripId}")
+    public ResponseEntity<ApiResponse<TripResponse>> updateTrip(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId,
+            @Valid @RequestBody TripUpdateRequest request) {
+        TripResponse response = tripService.updateTrip(tripId, principal.getUserId(), request);
+        return ResponseEntity.ok(ApiResponse.success(response, "Trip updated successfully"));
+    }
+
+    @DeleteMapping("/{tripId}")
+    public ResponseEntity<ApiResponse<Void>> deleteTrip(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId) {
+        tripService.deleteTrip(tripId, principal.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(null, "Trip archived successfully"));
+    }
+
+    @PatchMapping("/{tripId}/status")
+    public ResponseEntity<ApiResponse<TripResponse>> updateTripStatus(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId,
+            @RequestParam TripStatus status) {
+        TripResponse response = tripService.updateTripStatus(tripId, principal.getUserId(), status);
+        return ResponseEntity.ok(ApiResponse.success(response, "Trip status updated"));
+    }
+}

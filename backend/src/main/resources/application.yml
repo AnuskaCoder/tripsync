@@ -1,0 +1,134 @@
+spring:
+  application:
+    name: tripsync-backend
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/tripsync}
+    username: ${DB_USERNAME:tripsync}
+    password: ${DB_PASSWORD:tripsync_dev}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+      leak-detection-threshold: 60000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        show_sql: false
+        jdbc:
+          lob:
+            non_contextual_creation: true
+        default_batch_fetch_size: 20
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+  mail:
+    host: ${MAIL_HOST:smtp.sendgrid.net}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:apikey}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+    from: ${MAIL_FROM:noreply@tripsync.app}
+
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+  mvc:
+    async:
+      request-timeout: 60000
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /api
+    session:
+      timeout: 30m
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+  info:
+    env:
+      enabled: true
+
+logging:
+  level:
+    com.tripsync: DEBUG
+    org.springframework.security: DEBUG
+    org.hibernate.SQL: WARN
+    org.hibernate.type.descriptor.sql.BasicBinder: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/tripsync.log
+    max-size: 10MB
+    max-history: 30
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:your-256-bit-secret-key-here-minimum-32-characters}
+    access-token-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:15}
+    refresh-token-ttl-days: ${JWT_REFRESH_TTL_DAYS:30}
+    issuer: tripsync
+    audience: tripsync-client
+
+  frontend:
+    url: ${FRONTEND_URL:http://localhost:5173}
+
+  ai-service:
+    url: ${AI_SERVICE_URL:http://localhost:8000}
+    api-key: ${AI_SERVICE_API_KEY:ai-service-secret}
+
+  s3:
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    access-key: ${S3_ACCESS_KEY:minioadmin}
+    secret-key: ${S3_SECRET_KEY:minioadmin}
+    bucket: ${S3_BUCKET:tripsync-media}
+    region: ${S3_REGION:us-east-1}
+    path-style-access: true
+
+  google-maps:
+    api-key: ${GOOGLE_MAPS_API_KEY:}
+
+  weather:
+    api-key: ${WEATHER_API_KEY:}
+
+  redis:
+    url: ${REDIS_URL:redis://localhost:6379}
+
+  rate-limit:
+    auth-requests-per-minute: 10
+    ai-requests-per-minute: 20
+    api-requests-per-minute: 100
+
+  file-upload:
+    max-size: 52428800
+    allowed-types: image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf

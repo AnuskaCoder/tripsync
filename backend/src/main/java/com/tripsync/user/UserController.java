@@ -1,0 +1,67 @@
+package com.tripsync.user;
+
+import com.tripsync.common.ApiResponse;
+import com.tripsync.auth.UserPrincipal;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+@RestController
+@RequestMapping("/api/v1/users")
+@RequiredArgsConstructor
+public class UserController {
+
+    private final UserService userService;
+
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<User>> getProfile(@AuthenticationPrincipal UserPrincipal principal) {
+        User user = userService.getCurrentUser(principal.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(user));
+    }
+
+    @PatchMapping("/me")
+    public ResponseEntity<ApiResponse<User>> updateProfile(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody UserProfileUpdateRequest request) {
+        User user = userService.updateProfile(principal.getUserId(), request);
+        return ResponseEntity.ok(ApiResponse.success(user, "Profile updated successfully"));
+    }
+
+    @PostMapping("/me/avatar")
+    public ResponseEntity<ApiResponse<String>> uploadAvatar(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam("avatar") MultipartFile file) {
+        try {
+            String url = userService.uploadAvatar(principal.getUserId(), file);
+            return ResponseEntity.ok(ApiResponse.success(url, "Avatar uploaded successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @PostMapping("/me/change-password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody ChangePasswordRequest request) {
+        userService.changePassword(principal.getUserId(), request.getCurrentPassword(), request.getNewPassword());
+        return ResponseEntity.ok(ApiResponse.success(null, "Password changed successfully"));
+    }
+
+    @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<Void>> deactivateAccount(@AuthenticationPrincipal UserPrincipal principal) {
+        userService.deactivateAccount(principal.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(null, "Account deactivated"));
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ChangePasswordRequest {
+        private String currentPassword;
+        private String newPassword;
+    }
+}
