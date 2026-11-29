@@ -17,6 +17,33 @@ public class ApiResponse<T> {
     private String message;
     private OffsetDateTime timestamp;
 
+    public static <T> Builder<T> builder() {
+        return new Builder<>();
+    }
+
+    public boolean isSuccess() { return success; }
+    public void setSuccess(boolean success) { this.success = success; }
+    public T getData() { return data; }
+    public void setData(T data) { this.data = data; }
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
+    public OffsetDateTime getTimestamp() { return timestamp; }
+    public void setTimestamp(OffsetDateTime timestamp) { this.timestamp = timestamp; }
+
+    public static final class Builder<T> {
+        private boolean success;
+        private T data;
+        private String message;
+        private OffsetDateTime timestamp;
+        public Builder<T> success(boolean success) { this.success = success; return this; }
+        public Builder<T> data(T data) { this.data = data; return this; }
+        public Builder<T> message(String message) { this.message = message; return this; }
+        public Builder<T> timestamp(OffsetDateTime timestamp) { this.timestamp = timestamp; return this; }
+        public ApiResponse<T> build() {
+            return new ApiResponse<>(success, data, message, timestamp);
+        }
+    }
+
     public static <T> ApiResponse<T> success(T data) {
         return ApiResponse.<T>builder()
                 .success(true)
