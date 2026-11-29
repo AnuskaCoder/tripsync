@@ -218,6 +218,7 @@
                     </annotationProcessors>
                     <excludes>
                         <exclude>com/tripsync/ai/**</exclude>
+                        <exclude>com/tripsync/expense/**</exclude>
                     </excludes>
                     <annotationProcessorPaths>
                         <path>
