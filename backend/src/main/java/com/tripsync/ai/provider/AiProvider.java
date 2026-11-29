@@ -19,7 +19,7 @@ public interface AiProvider {
     }
 }
 
-record ChatCompletionRequest(
+public record ChatCompletionRequest(
     List<ChatMessage> messages,
     String model,
     Double temperature,
@@ -29,7 +29,7 @@ record ChatCompletionRequest(
     String functionCall
 ) {}
 
-record ChatMessage(
+public record ChatMessage(
     String role,
     String content,
     String name,
@@ -37,23 +37,23 @@ record ChatMessage(
     List<FunctionCall> functionCalls
 ) {}
 
-record ContentPart(
+public record ContentPart(
     String type,
     String text,
     ImageUrl imageUrl
 ) {}
 
-record ImageUrl(String url, String detail) {}
+public record ImageUrl(String url, String detail) {}
 
-record FunctionCall(String name, String arguments) {}
+public record FunctionCall(String name, String arguments) {}
 
-record FunctionDefinition(
+public record FunctionDefinition(
     String name,
     String description,
     Map<String, Object> parameters
 ) {}
 
-record ChatCompletionResponse(
+public record ChatCompletionResponse(
     String id,
     String model,
     List<ChatChoice> choices,
@@ -61,29 +61,29 @@ record ChatCompletionResponse(
     String created
 ) {}
 
-record ChatChoice(
+public record ChatChoice(
     Integer index,
     ChatMessage message,
     String finishReason
 ) {}
 
-record Usage(
+public record Usage(
     Integer promptTokens,
     Integer completionTokens,
     Integer totalTokens
 ) {}
 
-record EmbeddingRequest(
+public record EmbeddingRequest(
     List<String> input,
     String model
 ) {}
 
-record EmbeddingResponse(
+public record EmbeddingResponse(
     List<EmbeddingData> data,
     Usage usage
 ) {}
 
-record EmbeddingData(
+public record EmbeddingData(
     Integer index,
     List<Float> embedding
 ) {}

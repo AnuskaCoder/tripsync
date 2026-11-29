@@ -35,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -243,8 +244,9 @@ public class AiCopilotService {
         checkTripAccess(trip, userId);
 
         AiConversation conversation;
-        if (conversationId != null) {
-            conversation = conversationRepository.findById(conversationId)
+        if (conversationId != null && !conversationId.isBlank()) {
+            UUID convId = UUID.fromString(conversationId);
+            conversation = conversationRepository.findById(convId)
                     .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Conversation not found"));
         } else {
             conversation = AiConversation.builder()
