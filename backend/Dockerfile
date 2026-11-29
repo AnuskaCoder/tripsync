@@ -2,6 +2,8 @@ FROM eclipse-temurin:21-jdk-alpine AS builder
 
 WORKDIR /app
 
+RUN apk add --no-cache curl unzip
+
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
 RUN sh mvnw dependency:go-offline -B
