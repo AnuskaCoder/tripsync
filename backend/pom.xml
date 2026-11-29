@@ -212,14 +212,6 @@
                     <source>17</source>
                     <target>17</target>
                     <proc>full</proc>
-                    <annotationProcessors>
-                        <annotationProcessor>lombok.launch.AnnotationProcessorHider$AnnotationProcessor</annotationProcessor>
-                        <annotationProcessor>org.mapstruct.ap.MappingProcessor</annotationProcessor>
-                    </annotationProcessors>
-                    <excludes>
-                        <exclude>com/tripsync/ai/**</exclude>
-                        <exclude>com/tripsync/expense/**</exclude>
-                    </excludes>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>
