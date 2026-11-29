@@ -5,7 +5,8 @@ import com.tripsync.common.ErrorCode;
 import com.tripsync.user.User;
 import com.tripsync.user.UserRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,8 +22,9 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -49,11 +51,7 @@ public class AuthService {
         saveRefreshToken(user.getId(), refreshToken);
 
         log.info("User registered: {}", user.getEmail());
-        return AuthResponse.builder()
-                .user(AuthResponse.UserInfo.from(user))
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
-                .build();
+        return new AuthResponse(AuthResponse.UserInfo.from(user), accessToken, refreshToken);
     }
 
     @Transactional
@@ -73,11 +71,7 @@ public class AuthService {
         saveRefreshToken(user.getId(), refreshToken);
 
         log.info("User logged in: {}", user.getEmail());
-        return AuthResponse.builder()
-                .user(AuthResponse.UserInfo.from(user))
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
-                .build();
+        return new AuthResponse(AuthResponse.UserInfo.from(user), accessToken, refreshToken);
     }
 
     @Transactional
@@ -121,19 +115,13 @@ public class AuthService {
         }
 
         // Save new refresh token
-        RefreshToken newTokenEntity = RefreshToken.builder()
-                .user(user)
-                .tokenHash(newRefreshTokenHash)
-                .expiresAt(OffsetDateTime.now().plusDays(jwtTokenService.getRefreshTokenTtlDays()))
-                .build();
+        RefreshToken newTokenEntity = new RefreshToken(null, user, newRefreshTokenHash,
+                OffsetDateTime.now().plusDays(jwtTokenService.getRefreshTokenTtlDays()),
+                null, null, null);
         refreshTokenRepository.save(newTokenEntity);
 
         log.debug("Token refreshed for user: {}", user.getId());
-        return AuthResponse.builder()
-                .user(AuthResponse.UserInfo.from(user))
-                .accessToken(newAccessToken)
-                .refreshToken(newRefreshToken)
-                .build();
+        return new AuthResponse(AuthResponse.UserInfo.from(user), newAccessToken, newRefreshToken);
     }
 
     @Transactional

@@ -41,6 +41,17 @@ public class RefreshToken {
     @Column(name = "replaced_by_token_hash", length = 255)
     private String replacedByTokenHash;
 
+    public RefreshToken(UUID id, User user, String tokenHash, OffsetDateTime expiresAt,
+                        OffsetDateTime revokedAt, OffsetDateTime createdAt, String replacedByTokenHash) {
+        this.id = id;
+        this.user = user;
+        this.tokenHash = tokenHash;
+        this.expiresAt = expiresAt;
+        this.revokedAt = revokedAt;
+        this.createdAt = createdAt;
+        this.replacedByTokenHash = replacedByTokenHash;
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID value) { id = value; }
     public User getUser() { return user; }
