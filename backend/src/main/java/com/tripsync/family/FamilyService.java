@@ -56,11 +56,10 @@ public class FamilyService {
             throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED, "Representative must be a trip participant");
         }
 
-        Family family = Family.builder()
-                .trip(trip)
-                .name(request.getName())
-                .representative(representative)
-                .build();
+        Family family = new Family();
+        family.setTrip(trip);
+        family.setName(request.getName());
+        family.setRepresentative(representative);
 
         family = familyRepository.save(family);
 

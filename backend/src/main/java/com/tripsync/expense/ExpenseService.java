@@ -375,13 +375,8 @@ public class ExpenseService {
             }
         }
 
-        return SplitValidationResponse.builder()
-                .valid(errors.isEmpty())
-                .totalAllocatedMinor(totalAllocated)
-                .expenseAmountMinor(expense.getAmountMinor())
-                .differenceMinor(totalAllocated - expense.getAmountMinor())
-                .errors(errors)
-                .build();
+        return new SplitValidationResponse(errors.isEmpty(), totalAllocated,
+                expense.getAmountMinor(), totalAllocated - expense.getAmountMinor(), errors);
     }
 
     public List<ExpenseCategory> getCategories() {
@@ -397,13 +392,12 @@ public class ExpenseService {
 
     private void auditLog(Expense expense, UUID changedById, String fieldName, String oldValue, String newValue) {
         User changedBy = User.builder().id(changedById).build();
-        ExpenseAuditLog log = ExpenseAuditLog.builder()
-                .expense(expense)
-                .changedBy(changedBy)
-                .fieldName(fieldName)
-                .oldValue(oldValue)
-                .newValue(newValue)
-                .build();
+        ExpenseAuditLog log = new ExpenseAuditLog();
+        log.setExpense(expense);
+        log.setChangedBy(changedBy);
+        log.setFieldName(fieldName);
+        log.setOldValue(oldValue);
+        log.setNewValue(newValue);
         auditLogRepository.save(log);
     }
 
@@ -426,39 +420,17 @@ public class ExpenseService {
     }
 
     private ExpenseResponse toResponse(Expense expense) {
-        return ExpenseResponse.builder()
-                .id(expense.getId())
-                .tripId(expense.getTrip().getId())
-                .title(expense.getTitle())
-                .amountMinor(expense.getAmountMinor())
-                .currency(expense.getCurrency())
-                .categoryId(expense.getCategory().getId())
-                .categoryName(expense.getCategory().getName())
-                .categoryIcon(expense.getCategory().getIcon())
-                .categoryColor(expense.getCategory().getColor())
-                .description(expense.getDescription())
-                .expenseDate(expense.getExpenseDate())
-                .paidById(expense.getPaidBy().getId())
-                .paidByName(expense.getPaidBy().getFullName())
-                .createdById(expense.getCreatedBy().getId())
-                .splitMethod(expense.getSplitMethod())
-                .receiptUrl(expense.getReceiptUrl())
-                .status(expense.getStatus())
-                .createdAt(expense.getCreatedAt())
-                .updatedAt(expense.getUpdatedAt())
-                .splits(expense.getSplits().stream().map(this::toSplitResponse).toList())
-                .build();
+        return new ExpenseResponse(expense.getId(), expense.getTrip().getId(), expense.getTitle(),
+                expense.getAmountMinor(), expense.getCurrency(), expense.getCategory().getId(),
+                expense.getCategory().getName(), expense.getCategory().getIcon(), expense.getCategory().getColor(),
+                expense.getDescription(), expense.getExpenseDate(), expense.getPaidBy().getId(),
+                expense.getPaidBy().getFullName(), expense.getCreatedBy().getId(), expense.getSplitMethod(),
+                expense.getReceiptUrl(), expense.getStatus(), expense.getCreatedAt(), expense.getUpdatedAt(),
+                expense.getSplits().stream().map(this::toSplitResponse).toList());
     }
 
     private ExpenseSplitResponse toSplitResponse(ExpenseSplit split) {
-        return ExpenseSplitResponse.builder()
-                .id(split.getId())
-                .beneficiaryType(split.getBeneficiaryType())
-                .beneficiaryId(split.getBeneficiaryId())
-                .amountMinor(split.getAmountMinor())
-                .weight(split.getWeight())
-                .percentage(split.getPercentage())
-                .isExcluded(split.isExcluded())
-                .build();
+        return new ExpenseSplitResponse(split.getId(), split.getBeneficiaryType(), split.getBeneficiaryId(),
+                split.getAmountMinor(), split.getWeight(), split.getPercentage(), split.isExcluded());
     }
 }
