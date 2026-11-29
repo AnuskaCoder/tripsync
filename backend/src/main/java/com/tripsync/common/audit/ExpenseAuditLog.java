@@ -43,6 +43,17 @@ public class ExpenseAuditLog {
     @Column(name = "changed_at", nullable = false, updatable = false)
     private OffsetDateTime changedAt;
 
+    public static Builder builder() { return new Builder(); }
+    public static class Builder {
+        private final ExpenseAuditLog value = new ExpenseAuditLog();
+        public Builder expense(Expense v) { value.expense = v; return this; }
+        public Builder changedBy(User v) { value.changedBy = v; return this; }
+        public Builder fieldName(String v) { value.fieldName = v; return this; }
+        public Builder oldValue(String v) { value.oldValue = v; return this; }
+        public Builder newValue(String v) { value.newValue = v; return this; }
+        public ExpenseAuditLog build() { return value; }
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID value) { id = value; }
     public Expense getExpense() { return expense; }

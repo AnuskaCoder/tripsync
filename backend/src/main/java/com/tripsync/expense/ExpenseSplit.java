@@ -50,6 +50,19 @@ public class ExpenseSplit {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    public static Builder builder() { return new Builder(); }
+    public static class Builder {
+        private final ExpenseSplit value = new ExpenseSplit();
+        public Builder expense(Expense v) { value.expense = v; return this; }
+        public Builder beneficiaryType(BeneficiaryType v) { value.beneficiaryType = v; return this; }
+        public Builder beneficiaryId(UUID v) { value.beneficiaryId = v; return this; }
+        public Builder amountMinor(Long v) { value.amountMinor = v; return this; }
+        public Builder weight(BigDecimal v) { value.weight = v; return this; }
+        public Builder percentage(BigDecimal v) { value.percentage = v; return this; }
+        public Builder isExcluded(boolean v) { value.isExcluded = v; return this; }
+        public ExpenseSplit build() { return value; }
+    }
+
     // Helper methods for accessing beneficiary
     public User getBeneficiaryUser() {
         if (beneficiaryType == BeneficiaryType.USER) {
