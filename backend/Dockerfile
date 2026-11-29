@@ -5,7 +5,7 @@ WORKDIR /app
 RUN apk add --no-cache maven
 
 COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
+COPY mvnw pom.xml lombok.config ./
 RUN mvn dependency:go-offline -B
 
 COPY src/ src/
