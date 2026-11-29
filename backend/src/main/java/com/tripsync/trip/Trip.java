@@ -87,4 +87,27 @@ public class Trip {
 
     @Column(name = "archived_at")
     private OffsetDateTime archivedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public User getCreator() { return creator; }
+    public void setCreator(User value) { creator = value; }
+    public String getTitle() { return title; }
+    public void setTitle(String value) { title = value; }
+    public String getDescription() { return description; }
+    public void setDescription(String value) { description = value; }
+    public String getDestination() { return destination; }
+    public void setDestination(String value) { destination = value; }
+    public java.time.LocalDate getStartDate() { return startDate; }
+    public void setStartDate(java.time.LocalDate value) { startDate = value; }
+    public java.time.LocalDate getEndDate() { return endDate; }
+    public void setEndDate(java.time.LocalDate value) { endDate = value; }
+    public String getCurrency() { return currency; }
+    public void setCurrency(String value) { currency = value; }
+    public TripStatus getStatus() { return status; }
+    public void setStatus(TripStatus value) { status = value; }
+    public String getCoverImageUrl() { return coverImageUrl; }
+    public void setCoverImageUrl(String value) { coverImageUrl = value; }
+    public String getTimezone() { return timezone; }
+    public void setTimezone(String value) { timezone = value; }
 }

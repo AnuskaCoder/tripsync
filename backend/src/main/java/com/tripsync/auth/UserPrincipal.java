@@ -24,6 +24,25 @@ public class UserPrincipal implements UserDetails {
         return userId;
     }
 
+    public String getEmail() { return email; }
+    public String getPassword() { return password; }
+    public List<String> getRoles() { return roles; }
+
+    public static UserPrincipalBuilder builder() { return new UserPrincipalBuilder(); }
+    public static final class UserPrincipalBuilder {
+        private UUID userId; private String email; private String password; private List<String> roles; private boolean enabled;
+        public UserPrincipalBuilder userId(UUID value) { userId = value; return this; }
+        public UserPrincipalBuilder email(String value) { email = value; return this; }
+        public UserPrincipalBuilder password(String value) { password = value; return this; }
+        public UserPrincipalBuilder roles(List<String> value) { roles = value; return this; }
+        public UserPrincipalBuilder enabled(boolean value) { enabled = value; return this; }
+        public UserPrincipal build() { return new UserPrincipal(userId, email, password, roles, enabled); }
+    }
+
+    private UserPrincipal(UUID userId, String email, String password, List<String> roles, boolean enabled) {
+        this.userId = userId; this.email = email; this.password = password; this.roles = roles; this.enabled = enabled;
+    }
+
     public static UserPrincipal create(com.tripsync.user.User user) {
         List<String> roles = user.getRoles().stream()
                 .map(role -> "ROLE_" + role.name())

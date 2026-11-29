@@ -8,14 +8,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class AiProviderFactory {
 
+    private static final Logger log = LoggerFactory.getLogger(AiProviderFactory.class);
+
     private final List<AiProvider> providers;
     private final Map<String, AiProvider> providerMap = new ConcurrentHashMap<>();
+
+    public AiProviderFactory(List<AiProvider> providers) {
+        this.providers = providers;
+    }
 
     public void registerProvider(AiProvider provider) {
         providerMap.put(provider.getName().toLowerCase(), provider);

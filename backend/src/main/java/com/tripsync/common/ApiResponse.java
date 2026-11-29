@@ -9,6 +9,11 @@ public class ApiResponse<T> {
     private String message;
     private OffsetDateTime timestamp;
 
+    public ApiResponse() { }
+    public ApiResponse(boolean success, T data, String message, OffsetDateTime timestamp) {
+        this.success = success; this.data = data; this.message = message; this.timestamp = timestamp;
+    }
+
     public static <T> Builder<T> builder() {
         return new Builder<>();
     }
