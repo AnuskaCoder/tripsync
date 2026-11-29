@@ -2,7 +2,8 @@ package com.tripsync.ai.provider;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -10,13 +11,16 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
-@Slf4j
 public class OpenAiProvider implements AiProvider {
+
+    private static final Logger log = LoggerFactory.getLogger(OpenAiProvider.class);
 
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
@@ -124,32 +128,46 @@ public class OpenAiProvider implements AiProvider {
         return messages.stream().map(msg -> {
             if (msg.contentParts() != null && !msg.contentParts().isEmpty()) {
                 // Multimodal message
-                List<Map<String, Object>> parts = msg.contentParts().stream().map(part -> {
+                List<Map<String, Object>> parts = new ArrayList<>();
+                msg.contentParts().forEach(part -> {
+                    Map<String, Object> partBody = new HashMap<>();
                     if ("text".equals(part.type())) {
-                        return Map.of("type", "text", "text", part.text());
+                        partBody.put("type", "text");
+                        partBody.put("text", part.text());
                     } else if ("image_url".equals(part.type())) {
-                        return Map.of("type", "image_url", "image_url", Map.of(
-                            "url", part.imageUrl().url(),
-                            "detail", part.imageUrl().detail() != null ? part.imageUrl().detail() : "auto"
-                        ));
+                        Map<String, Object> image = new HashMap<>();
+                        image.put("url", part.imageUrl().url());
+                        image.put("detail", part.imageUrl().detail() != null ? part.imageUrl().detail() : "auto");
+                        partBody.put("type", "image_url");
+                        partBody.put("image_url", image);
                     }
-                    return Map.of();
-                }).toList();
-                return Map.of("role", msg.role(), "content", parts);
+                    parts.add(partBody);
+                });
+                Map<String, Object> message = new HashMap<>();
+                message.put("role", msg.role());
+                message.put("content", parts);
+                return message;
             }
-            return Map.of("role", msg.role(), "content", msg.content());
+            Map<String, Object> message = new HashMap<>();
+            message.put("role", msg.role());
+            message.put("content", msg.content());
+            return message;
         }).toList();
     }
 
     private List<Map<String, Object>> convertFunctions(List<FunctionDefinition> functions) {
-        return functions.stream().map(fn -> Map.of(
-            "type", "function",
-            "function", Map.of(
-                "name", fn.name(),
-                "description", fn.description(),
-                "parameters", fn.parameters()
-            )
-        )).toList();
+        List<Map<String, Object>> tools = new ArrayList<>();
+        for (FunctionDefinition fn : functions) {
+            Map<String, Object> function = new HashMap<>();
+            function.put("name", fn.name());
+            function.put("description", fn.description());
+            function.put("parameters", fn.parameters());
+            Map<String, Object> tool = new HashMap<>();
+            tool.put("type", "function");
+            tool.put("function", function);
+            tools.add(tool);
+        }
+        return tools;
     }
 
     private ChatCompletionResponse parseChatResponse(Map<String, Object> response) {

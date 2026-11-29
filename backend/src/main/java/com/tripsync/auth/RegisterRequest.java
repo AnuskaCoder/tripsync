@@ -25,4 +25,11 @@ public class RegisterRequest {
     @NotBlank
     @Size(min = 2, max = 255)
     private String fullName;
+
+    public String getEmail() { return email; }
+    public void setEmail(String value) { email = value; }
+    public String getPassword() { return password; }
+    public void setPassword(String value) { password = value; }
+    public String getFullName() { return fullName; }
+    public void setFullName(String value) { fullName = value; }
 }
