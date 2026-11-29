@@ -29,12 +29,6 @@ public class ExpenseController {
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody ExpenseCreateRequest request
     ) {
-        request = new ExpenseCreateRequest(
-                request.tripId(), request.title(), request.amountMinor(),
-                request.currency(), request.categoryId(), request.description(),
-                request.expenseDate(), request.paidBy(), request.splitMethod(),
-                request.receiptUrl(), request.customSplits(), request.excludedParticipantIds()
-        );
         ExpenseResponse response = expenseService.createExpense(principal.getUserId(), request);
         return ResponseEntity.status(201).body(ApiResponse.success(response, "Expense created successfully"));
     }
