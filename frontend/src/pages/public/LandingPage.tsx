@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Briefcase, Sparkles, Shield, Users, Smartphone, BarChart2, ArrowRight, CheckCircle } from 'lucide-react';
+import { Briefcase, Sparkles, Shield, Users, Smartphone, BarChart2, ArrowRight, CheckCircle, DollarSign } from 'lucide-react';
 
 const features = [
   {
