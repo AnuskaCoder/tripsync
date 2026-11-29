@@ -50,4 +50,17 @@ public class ExpenseCreateRequest {
     List<CustomSplitRequest> customSplits;
 
     Set<UUID> excludedParticipantIds;
+
+    public UUID getTripId() { return tripId; }
+    public String getTitle() { return title; }
+    public Long getAmountMinor() { return amountMinor; }
+    public String getCurrency() { return currency; }
+    public UUID getCategoryId() { return categoryId; }
+    public String getDescription() { return description; }
+    public OffsetDateTime getExpenseDate() { return expenseDate; }
+    public UUID getPaidBy() { return paidBy; }
+    public SplitMethod getSplitMethod() { return splitMethod; }
+    public String getReceiptUrl() { return receiptUrl; }
+    public List<CustomSplitRequest> getCustomSplits() { return customSplits; }
+    public Set<UUID> getExcludedParticipantIds() { return excludedParticipantIds; }
 }
