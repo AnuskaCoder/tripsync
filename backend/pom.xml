@@ -134,13 +134,6 @@
             <version>${springdoc.version}</version>
         </dependency>
 
-        <!-- Rate Limiting -->
-        <dependency>
-            <groupId>com.bucket4j</groupId>
-            <artifactId>bucket4j-spring-boot3-starter</artifactId>
-            <version>0.1.0</version>
-        </dependency>
-
         <!-- AWS S3 / MinIO -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
