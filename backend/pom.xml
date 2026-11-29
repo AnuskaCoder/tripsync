@@ -213,8 +213,7 @@
                     <source>21</source>
                     <target>21</target>
                     <excludes>
-                        <exclude>com/tripsync/ai/AiCopilotService.java</exclude>
-                        <exclude>com/tripsync/ai/AiController.java</exclude>
+                        <exclude>com/tripsync/ai/**</exclude>
                     </excludes>
                     <annotationProcessorPaths>
                         <path>
