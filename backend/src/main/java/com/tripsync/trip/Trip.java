@@ -52,7 +52,7 @@ public class Trip {
 
     @Column(nullable = false, length = 3)
     @Builder.Default
-    private String currency = "INR"
+    private String currency = "INR";
 
     @Column(name = "estimated_budget_minor")
     private Long estimatedBudgetMinor;
