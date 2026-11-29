@@ -9,6 +9,9 @@ COPY mvnw pom.xml lombok.config ./
 RUN mvn dependency:go-offline -B
 
 COPY src/ src/
+RUN mkdir -p src-delomboked && \
+    java -jar /root/.m2/repository/org/projectlombok/lombok/1.18.32/lombok-1.18.32.jar delombok src -d src-delomboked && \
+    rm -rf src && mv src-delomboked src
 RUN mvn package -DskipTests -B
 
 FROM eclipse-temurin:17-jre-alpine

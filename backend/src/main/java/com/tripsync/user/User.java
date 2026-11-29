@@ -2,7 +2,6 @@ package com.tripsync.user;
 
 import com.tripsync.auth.UserRole;
 import jakarta.persistence.*;
-import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.springframework.data.annotation.CreatedBy;
@@ -20,11 +19,6 @@ import java.util.UUID;
         @Index(name = "idx_users_is_active", columnList = "is_active")
 })
 @EntityListeners(AuditingEntityListener.class)
-@Getter
-@Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
