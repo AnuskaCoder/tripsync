@@ -32,4 +32,8 @@ public class TripSyncException extends RuntimeException {
     public HttpStatus getHttpStatus() {
         return errorCode.getHttpStatus();
     }
+
+    public ErrorCode getErrorCode() {
+        return errorCode;
+    }
 }

@@ -133,22 +133,30 @@ public class GeminiProvider implements AiProvider {
             }
             
             if (msg.contentParts() != null && !msg.contentParts().isEmpty()) {
-                List<Map<String, Object>> parts = msg.contentParts().stream().map(part -> {
+                List<Map<String, Object>> parts = new ArrayList<>();
+                msg.contentParts().forEach(part -> {
+                    Map<String, Object> convertedPart = new HashMap<>();
                     if ("text".equals(part.type())) {
-                        return Map.of("text", part.text());
+                        convertedPart.put("text", part.text());
                     } else if ("image_url".equals(part.type())) {
                         String base64 = part.imageUrl().url().replace("data:image/jpeg;base64,", "")
                                 .replace("data:image/png;base64,", "");
-                        return Map.of("inline_data", Map.of(
-                            "mime_type", "image/jpeg",
-                            "data", base64
-                        ));
+                        Map<String, Object> inlineData = new HashMap<>();
+                        inlineData.put("mime_type", "image/jpeg");
+                        inlineData.put("data", base64);
+                        convertedPart.put("inline_data", inlineData);
                     }
-                    return Map.of();
-                }).toList();
-                return Map.of("role", role, "parts", parts);
+                    parts.add(convertedPart);
+                });
+                Map<String, Object> convertedMessage = new HashMap<>();
+                convertedMessage.put("role", role);
+                convertedMessage.put("parts", parts);
+                return convertedMessage;
             }
-            return Map.of("role", role, "parts", List.of(Map.of("text", msg.content())));
+            Map<String, Object> convertedMessage = new HashMap<>();
+            convertedMessage.put("role", role);
+            convertedMessage.put("parts", List.of(Map.of("text", msg.content())));
+            return convertedMessage;
         }).toList();
     }
 

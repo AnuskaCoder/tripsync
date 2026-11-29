@@ -79,7 +79,7 @@ public class ExpenseService {
                     request.getSplitMethod(),
                     participants,
                     families,
-                    request.getCustomSplits(),
+                    toExpenseSplits(request.getCustomSplits()),
                     request.getPaidBy(),
                     excludedIds
             );
@@ -99,20 +99,19 @@ public class ExpenseService {
                     "Payer must be a beneficiary unless explicitly excluded");
         }
 
-        Expense expense = Expense.builder()
-                .trip(trip)
-                .title(request.getTitle())
-                .amountMinor(request.getAmountMinor())
-                .currency(request.getCurrency())
-                .category(category)
-                .description(request.getDescription())
-                .expenseDate(request.getExpenseDate())
-                .paidBy(paidBy)
-                .createdBy(createdBy)
-                .splitMethod(request.getSplitMethod())
-                .receiptUrl(request.getReceiptUrl())
-                .status(ExpenseStatus.CONFIRMED)
-                .build();
+        Expense expense = new Expense();
+        expense.setTrip(trip);
+        expense.setTitle(request.getTitle());
+        expense.setAmountMinor(request.getAmountMinor());
+        expense.setCurrency(request.getCurrency());
+        expense.setCategory(category);
+        expense.setDescription(request.getDescription());
+        expense.setExpenseDate(request.getExpenseDate());
+        expense.setPaidBy(paidBy);
+        expense.setCreatedBy(createdBy);
+        expense.setSplitMethod(request.getSplitMethod());
+        expense.setReceiptUrl(request.getReceiptUrl());
+        expense.setStatus(ExpenseStatus.CONFIRMED);
 
         expense = expenseRepository.save(expense);
 
@@ -403,6 +402,24 @@ public class ExpenseService {
                 .newValue(newValue)
                 .build();
         auditLogRepository.save(log);
+    }
+
+    private List<ExpenseSplit> toExpenseSplits(List<CustomSplitRequest> requests) {
+        if (requests == null) {
+            return null;
+        }
+        List<ExpenseSplit> splits = new ArrayList<>();
+        for (CustomSplitRequest request : requests) {
+            ExpenseSplit split = new ExpenseSplit();
+            split.setBeneficiaryType(request.getBeneficiaryType());
+            split.setBeneficiaryId(request.getBeneficiaryId());
+            split.setAmountMinor(request.getAmountMinor());
+            split.setWeight(request.getWeight());
+            split.setPercentage(request.getPercentage());
+            split.setExcluded(Boolean.TRUE.equals(request.getIsExcluded()));
+            splits.add(split);
+        }
+        return splits;
     }
 
     private ExpenseResponse toResponse(Expense expense) {

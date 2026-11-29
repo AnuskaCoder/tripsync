@@ -150,11 +150,11 @@ public class AuthService {
 
     private void saveRefreshToken(UUID userId, String refreshToken) {
         String tokenHash = hashToken(refreshToken);
-        RefreshToken token = RefreshToken.builder()
-                .user(User.builder().id(userId).build())
-                .tokenHash(tokenHash)
-                .expiresAt(OffsetDateTime.now().plusDays(jwtTokenService.getRefreshTokenTtlDays()))
-                .build();
+        User tokenUser = new User();
+        tokenUser.setId(userId);
+        RefreshToken token = new RefreshToken(null, tokenUser, tokenHash,
+                OffsetDateTime.now().plusDays(jwtTokenService.getRefreshTokenTtlDays()),
+                null, null, null);
         refreshTokenRepository.save(token);
     }
 

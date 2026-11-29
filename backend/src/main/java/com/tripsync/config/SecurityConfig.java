@@ -42,14 +42,16 @@ public class SecurityConfig {
 
     @Bean
     public UserDetailsService userDetailsService(com.tripsync.auth.AuthService authService) {
-        return email -> authService.getUserById(java.util.UUID.fromString(email)); // This will be overridden
+        return email -> com.tripsync.auth.UserPrincipal.create(
+                authService.getUserById(java.util.UUID.fromString(email)));
     }
 
     @Bean
-    public AuthenticationManager authenticationManager(PasswordEncoder passwordEncoder) {
+    public AuthenticationManager authenticationManager(PasswordEncoder passwordEncoder,
+                                                       UserDetailsService userDetailsService) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setPasswordEncoder(passwordEncoder);
-        provider.setUserDetailsService(userDetailsService(null));
+        provider.setUserDetailsService(userDetailsService);
         return new ProviderManager(provider);
     }
 
