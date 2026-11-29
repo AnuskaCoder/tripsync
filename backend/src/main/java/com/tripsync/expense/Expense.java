@@ -22,8 +22,6 @@ import java.util.UUID;
         @Index(name = "idx_expenses_status", columnList = "status")
 })
 @EntityListeners(AuditingEntityListener.class)
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -91,4 +89,39 @@ public class Expense {
 
     @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Trip getTrip() { return trip; }
+    public void setTrip(Trip value) { trip = value; }
+    public String getTitle() { return title; }
+    public void setTitle(String value) { title = value; }
+    public Long getAmountMinor() { return amountMinor; }
+    public void setAmountMinor(Long value) { amountMinor = value; }
+    public String getCurrency() { return currency; }
+    public void setCurrency(String value) { currency = value; }
+    public ExpenseCategory getCategory() { return category; }
+    public void setCategory(ExpenseCategory value) { category = value; }
+    public String getDescription() { return description; }
+    public void setDescription(String value) { description = value; }
+    public OffsetDateTime getExpenseDate() { return expenseDate; }
+    public void setExpenseDate(OffsetDateTime value) { expenseDate = value; }
+    public User getPaidBy() { return paidBy; }
+    public void setPaidBy(User value) { paidBy = value; }
+    public User getCreatedBy() { return createdBy; }
+    public void setCreatedBy(User value) { createdBy = value; }
+    public SplitMethod getSplitMethod() { return splitMethod; }
+    public void setSplitMethod(SplitMethod value) { splitMethod = value; }
+    public String getReceiptUrl() { return receiptUrl; }
+    public void setReceiptUrl(String value) { receiptUrl = value; }
+    public ExpenseStatus getStatus() { return status; }
+    public void setStatus(ExpenseStatus value) { status = value; }
+    public Set<ExpenseSplit> getSplits() { return splits; }
+    public void setSplits(Set<ExpenseSplit> value) { splits = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
+    public OffsetDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(OffsetDateTime value) { deletedAt = value; }
 }

@@ -15,8 +15,6 @@ import java.util.UUID;
         @Index(name = "idx_media_comments_user_id", columnList = "user_id"),
         @Index(name = "idx_media_comments_created_at", columnList = "created_at")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -49,4 +47,21 @@ public class MediaComment {
 
     @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Media getMedia() { return media; }
+    public void setMedia(Media value) { media = value; }
+    public User getUser() { return user; }
+    public void setUser(User value) { user = value; }
+    public String getContent() { return content; }
+    public void setContent(String value) { content = value; }
+    public UUID getParentCommentId() { return parentCommentId; }
+    public void setParentCommentId(UUID value) { parentCommentId = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
+    public OffsetDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(OffsetDateTime value) { deletedAt = value; }
 }

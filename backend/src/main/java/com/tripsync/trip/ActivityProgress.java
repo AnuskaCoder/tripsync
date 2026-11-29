@@ -14,8 +14,6 @@ import java.util.UUID;
         @Index(name = "idx_activity_progress_activity_id", columnList = "activity_id"),
         @Index(name = "idx_activity_progress_user_id", columnList = "user_id")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -52,4 +50,23 @@ public class ActivityProgress {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public ItineraryActivity getActivity() { return activity; }
+    public void setActivity(ItineraryActivity value) { activity = value; }
+    public User getUser() { return user; }
+    public void setUser(User value) { user = value; }
+    public ActivityStatus getStatus() { return status; }
+    public void setStatus(ActivityStatus value) { status = value; }
+    public OffsetDateTime getActualStart() { return actualStart; }
+    public void setActualStart(OffsetDateTime value) { actualStart = value; }
+    public OffsetDateTime getActualEnd() { return actualEnd; }
+    public void setActualEnd(OffsetDateTime value) { actualEnd = value; }
+    public String getNotes() { return notes; }
+    public void setNotes(String value) { notes = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
 }

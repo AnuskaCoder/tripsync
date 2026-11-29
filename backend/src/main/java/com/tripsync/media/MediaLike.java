@@ -13,8 +13,6 @@ import java.util.UUID;
         @Index(name = "idx_media_likes_media_id", columnList = "media_id"),
         @Index(name = "idx_media_likes_user_id", columnList = "user_id")
 }, uniqueConstraints = @UniqueConstraint(name = "uk_media_user_like", columnNames = {"media_id", "user_id"}))
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -34,4 +32,13 @@ public class MediaLike {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Media getMedia() { return media; }
+    public void setMedia(Media value) { media = value; }
+    public User getUser() { return user; }
+    public void setUser(User value) { user = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
 }

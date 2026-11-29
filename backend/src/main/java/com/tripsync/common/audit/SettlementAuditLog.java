@@ -16,8 +16,6 @@ import java.util.UUID;
         @Index(name = "idx_settlement_audit_logs_payment_id", columnList = "payment_id"),
         @Index(name = "idx_settlement_audit_logs_changed_at", columnList = "changed_at")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -53,4 +51,23 @@ public class SettlementAuditLog {
     @CreationTimestamp
     @Column(name = "changed_at", nullable = false, updatable = false)
     private OffsetDateTime changedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Settlement getSettlement() { return settlement; }
+    public void setSettlement(Settlement value) { settlement = value; }
+    public Payment getPayment() { return payment; }
+    public void setPayment(Payment value) { payment = value; }
+    public User getChangedBy() { return changedBy; }
+    public void setChangedBy(User value) { changedBy = value; }
+    public String getEntityType() { return entityType; }
+    public void setEntityType(String value) { entityType = value; }
+    public String getFieldName() { return fieldName; }
+    public void setFieldName(String value) { fieldName = value; }
+    public String getOldValue() { return oldValue; }
+    public void setOldValue(String value) { oldValue = value; }
+    public String getNewValue() { return newValue; }
+    public void setNewValue(String value) { newValue = value; }
+    public OffsetDateTime getChangedAt() { return changedAt; }
+    public void setChangedAt(OffsetDateTime value) { changedAt = value; }
 }

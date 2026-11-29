@@ -60,7 +60,7 @@ spring:
       request-timeout: 60000
 
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
   servlet:
     context-path: /api
     session:
@@ -106,6 +106,20 @@ app:
   ai-service:
     url: ${AI_SERVICE_URL:http://localhost:8000}
     api-key: ${AI_SERVICE_API_KEY:ai-service-secret}
+
+  ai:
+    openai:
+      api-key: ${AI_OPENAI_API_KEY:}
+      base-url: https://api.openai.com/v1
+      default-model: gpt-4o
+    gemini:
+      api-key: ${AI_GEMINI_API_KEY:}
+      base-url: https://generativelanguage.googleapis.com/v1beta
+      default-model: gemini-1.5-pro
+    anthropic:
+      api-key: ${AI_ANTHROPIC_API_KEY:}
+      base-url: https://api.anthropic.com/v1
+      default-model: claude-3-5-sonnet-20241022
 
   s3:
     endpoint: ${S3_ENDPOINT:http://localhost:9000}

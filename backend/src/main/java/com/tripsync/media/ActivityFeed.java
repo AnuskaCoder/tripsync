@@ -17,8 +17,6 @@ import java.util.UUID;
         @Index(name = "idx_activity_feed_created_at", columnList = "created_at"),
         @Index(name = "idx_activity_feed_reference", columnList = "reference_type,reference_id")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -54,4 +52,23 @@ public class ActivityFeed {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Trip getTrip() { return trip; }
+    public void setTrip(Trip value) { trip = value; }
+    public User getUser() { return user; }
+    public void setUser(User value) { user = value; }
+    public ActivityType getType() { return type; }
+    public void setType(ActivityType value) { type = value; }
+    public String getMessage() { return message; }
+    public void setMessage(String value) { message = value; }
+    public String getReferenceType() { return referenceType; }
+    public void setReferenceType(String value) { referenceType = value; }
+    public UUID getReferenceId() { return referenceId; }
+    public void setReferenceId(UUID value) { referenceId = value; }
+    public String getMetadataJson() { return metadataJson; }
+    public void setMetadataJson(String value) { metadataJson = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
 }

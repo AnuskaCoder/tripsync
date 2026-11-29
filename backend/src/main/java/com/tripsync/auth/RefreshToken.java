@@ -13,8 +13,6 @@ import java.util.UUID;
         @Index(name = "idx_refresh_tokens_expires_at", columnList = "expires_at"),
         @Index(name = "idx_refresh_tokens_token_hash", columnList = "token_hash", unique = true)
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -42,6 +40,21 @@ public class RefreshToken {
 
     @Column(name = "replaced_by_token_hash", length = 255)
     private String replacedByTokenHash;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public User getUser() { return user; }
+    public void setUser(User value) { user = value; }
+    public String getTokenHash() { return tokenHash; }
+    public void setTokenHash(String value) { tokenHash = value; }
+    public OffsetDateTime getExpiresAt() { return expiresAt; }
+    public void setExpiresAt(OffsetDateTime value) { expiresAt = value; }
+    public OffsetDateTime getRevokedAt() { return revokedAt; }
+    public void setRevokedAt(OffsetDateTime value) { revokedAt = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public String getReplacedByTokenHash() { return replacedByTokenHash; }
+    public void setReplacedByTokenHash(String value) { replacedByTokenHash = value; }
 
     public boolean isRevoked() {
         return revokedAt != null;

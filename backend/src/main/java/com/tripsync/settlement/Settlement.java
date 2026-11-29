@@ -17,8 +17,6 @@ import java.util.UUID;
         @Index(name = "idx_settlements_to_user", columnList = "to_user_id"),
         @Index(name = "idx_settlements_status", columnList = "status")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -72,4 +70,33 @@ public class Settlement {
 
     @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Trip getTrip() { return trip; }
+    public void setTrip(Trip value) { trip = value; }
+    public User getFromUser() { return fromUser; }
+    public void setFromUser(User value) { fromUser = value; }
+    public User getToUser() { return toUser; }
+    public void setToUser(User value) { toUser = value; }
+    public Long getAmountMinor() { return amountMinor; }
+    public void setAmountMinor(Long value) { amountMinor = value; }
+    public PaymentStatus getStatus() { return status; }
+    public void setStatus(PaymentStatus value) { status = value; }
+    public PaymentMethod getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(PaymentMethod value) { paymentMethod = value; }
+    public String getReferenceId() { return referenceId; }
+    public void setReferenceId(String value) { referenceId = value; }
+    public String getUpiTransactionId() { return upiTransactionId; }
+    public void setUpiTransactionId(String value) { upiTransactionId = value; }
+    public String getNotes() { return notes; }
+    public void setNotes(String value) { notes = value; }
+    public OffsetDateTime getSettledAt() { return settledAt; }
+    public void setSettledAt(OffsetDateTime value) { settledAt = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
+    public OffsetDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(OffsetDateTime value) { deletedAt = value; }
 }

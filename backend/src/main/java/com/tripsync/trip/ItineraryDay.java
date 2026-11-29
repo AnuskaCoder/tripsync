@@ -13,8 +13,6 @@ import java.util.UUID;
 @Table(name = "itinerary_days", indexes = {
         @Index(name = "idx_itinerary_days_itinerary_id", columnList = "itinerary_id")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -43,4 +41,19 @@ public class ItineraryDay {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public TripItinerary getItinerary() { return itinerary; }
+    public void setItinerary(TripItinerary value) { itinerary = value; }
+    public Integer getDayNumber() { return dayNumber; }
+    public void setDayNumber(Integer value) { dayNumber = value; }
+    public java.time.LocalDate getDate() { return date; }
+    public void setDate(java.time.LocalDate value) { date = value; }
+    public String getNotes() { return notes; }
+    public void setNotes(String value) { notes = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
 }

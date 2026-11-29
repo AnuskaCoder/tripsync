@@ -9,6 +9,7 @@ from app.models.schemas import (
     SavingsAnalysisRequest, SavingsAnalysisResponse,
     OptimizationRequest, OptimizationResponse,
     ExperienceOptimizationRequest, ExperienceOptimizationResponse,
+    ItineraryDay,
 )
 from app.services.llm_client import llm_client, LLMMessage
 from app.services.prompt_templates import render_prompt
@@ -89,6 +90,7 @@ async def regenerate_day(
 @router.post("/copilot/chat", response_model=CopilotResponse)
 async def copilot_chat(
     request: CopilotRequest,
+    context: Dict[str, Any],
     api_key: str = Depends(require_internal_call),
 ):
     """Handle conversational AI copilot requests."""

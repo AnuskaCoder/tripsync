@@ -14,8 +14,6 @@ import java.util.UUID;
         @Index(name = "idx_trip_participants_user_id", columnList = "user_id"),
         @Index(name = "idx_trip_participants_role", columnList = "role")
 }, uniqueConstraints = @UniqueConstraint(name = "uk_trip_user", columnNames = {"trip_id", "user_id"}))
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -48,7 +46,18 @@ public class TripParticipant {
     @Builder.Default
     private boolean isActive = true;
 
-    public ParticipantRole getRole() {
-        return role;
-    }
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Trip getTrip() { return trip; }
+    public void setTrip(Trip value) { trip = value; }
+    public User getUser() { return user; }
+    public void setUser(User value) { user = value; }
+    public ParticipantRole getRole() { return role; }
+    public void setRole(ParticipantRole value) { role = value; }
+    public OffsetDateTime getJoinedAt() { return joinedAt; }
+    public void setJoinedAt(OffsetDateTime value) { joinedAt = value; }
+    public OffsetDateTime getLeftAt() { return leftAt; }
+    public void setLeftAt(OffsetDateTime value) { leftAt = value; }
+    public boolean isActive() { return isActive; }
+    public void setActive(boolean value) { isActive = value; }
 }

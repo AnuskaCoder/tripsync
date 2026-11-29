@@ -13,8 +13,6 @@ import java.util.UUID;
         @Index(name = "idx_trip_itineraries_trip_id", columnList = "trip_id"),
         @Index(name = "idx_trip_itineraries_active", columnList = "is_active")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -55,4 +53,25 @@ public class TripItinerary {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Trip getTrip() { return trip; }
+    public void setTrip(Trip value) { trip = value; }
+    public Integer getVersion() { return version; }
+    public void setVersion(Integer value) { version = value; }
+    public String getTitle() { return title; }
+    public void setTitle(String value) { title = value; }
+    public String getDescription() { return description; }
+    public void setDescription(String value) { description = value; }
+    public boolean isActive() { return isActive; }
+    public void setActive(boolean value) { isActive = value; }
+    public boolean isAiGenerated() { return aiGenerated; }
+    public void setAiGenerated(boolean value) { aiGenerated = value; }
+    public User getGeneratedBy() { return generatedBy; }
+    public void setGeneratedBy(User value) { generatedBy = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
 }

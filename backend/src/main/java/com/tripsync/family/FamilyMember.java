@@ -13,8 +13,6 @@ import java.util.UUID;
         @Index(name = "idx_family_members_family_id", columnList = "family_id"),
         @Index(name = "idx_family_members_user_id", columnList = "user_id")
 }, uniqueConstraints = @UniqueConstraint(name = "uk_family_user", columnNames = {"family_id", "user_id"}))
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -41,4 +39,17 @@ public class FamilyMember {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Family getFamily() { return family; }
+    public void setFamily(Family value) { family = value; }
+    public User getUser() { return user; }
+    public void setUser(User value) { user = value; }
+    public String getRelation() { return relation; }
+    public void setRelation(String value) { relation = value; }
+    public boolean isAdult() { return isAdult; }
+    public void setAdult(boolean value) { isAdult = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
 }

@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
 import structlog
+import os
 
 from app.core.config import get_settings
 from app.api.v1.router import router as api_router
@@ -71,3 +72,8 @@ async def root():
         "status": "running",
         "docs": "/docs",
     }
+
+
+@app.get("/health")
+async def health():
+    return {"status": "healthy"}

@@ -19,8 +19,6 @@ import java.util.UUID;
         @Index(name = "idx_media_created_at", columnList = "created_at"),
         @Index(name = "idx_media_file_type", columnList = "file_type")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -83,4 +81,39 @@ public class Media {
     // Transient fields for UI
     @Transient
     private Boolean liked = false;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Trip getTrip() { return trip; }
+    public void setTrip(Trip value) { trip = value; }
+    public User getUploadedBy() { return uploadedBy; }
+    public void setUploadedBy(User value) { uploadedBy = value; }
+    public String getFileUrl() { return fileUrl; }
+    public void setFileUrl(String value) { fileUrl = value; }
+    public String getThumbnailUrl() { return thumbnailUrl; }
+    public void setThumbnailUrl(String value) { thumbnailUrl = value; }
+    public String getFileType() { return fileType; }
+    public void setFileType(String value) { fileType = value; }
+    public Long getFileSize() { return fileSize; }
+    public void setFileSize(Long value) { fileSize = value; }
+    public String getCaption() { return caption; }
+    public void setCaption(String value) { caption = value; }
+    public OffsetDateTime getTakenAt() { return takenAt; }
+    public void setTakenAt(OffsetDateTime value) { takenAt = value; }
+    public Double getLatitude() { return latitude; }
+    public void setLatitude(Double value) { latitude = value; }
+    public Double getLongitude() { return longitude; }
+    public void setLongitude(Double value) { longitude = value; }
+    public Integer getLikesCount() { return likesCount; }
+    public void setLikesCount(Integer value) { likesCount = value; }
+    public Integer getCommentsCount() { return commentsCount; }
+    public void setCommentsCount(Integer value) { commentsCount = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
+    public OffsetDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(OffsetDateTime value) { deletedAt = value; }
+    public Boolean getLiked() { return liked; }
+    public void setLiked(Boolean value) { liked = value; }
 }

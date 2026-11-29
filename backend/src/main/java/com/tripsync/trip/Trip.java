@@ -21,8 +21,6 @@ import java.util.UUID;
         @Index(name = "idx_trips_dates", columnList = "start_date,end_date")
 })
 @EntityListeners(AuditingEntityListener.class)
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -110,4 +108,6 @@ public class Trip {
     public void setCoverImageUrl(String value) { coverImageUrl = value; }
     public String getTimezone() { return timezone; }
     public void setTimezone(String value) { timezone = value; }
+    public Long getEstimatedBudgetMinor() { return estimatedBudgetMinor; }
+    public void setEstimatedBudgetMinor(Long value) { estimatedBudgetMinor = value; }
 }

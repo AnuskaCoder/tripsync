@@ -15,8 +15,6 @@ import java.util.UUID;
         @Index(name = "idx_itinerary_activities_day_id", columnList = "day_id"),
         @Index(name = "idx_itinerary_activities_order", columnList = "order_index")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -71,4 +69,37 @@ public class ItineraryActivity {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public ItineraryDay getDay() { return day; }
+    public void setDay(ItineraryDay value) { day = value; }
+    public String getTitle() { return title; }
+    public void setTitle(String value) { title = value; }
+    public String getDescription() { return description; }
+    public void setDescription(String value) { description = value; }
+    public String getLocation() { return location; }
+    public void setLocation(String value) { location = value; }
+    public java.math.BigDecimal getLatitude() { return latitude; }
+    public void setLatitude(java.math.BigDecimal value) { latitude = value; }
+    public java.math.BigDecimal getLongitude() { return longitude; }
+    public void setLongitude(java.math.BigDecimal value) { longitude = value; }
+    public java.time.LocalTime getStartTime() { return startTime; }
+    public void setStartTime(java.time.LocalTime value) { startTime = value; }
+    public java.time.LocalTime getEndTime() { return endTime; }
+    public void setEndTime(java.time.LocalTime value) { endTime = value; }
+    public Long getEstimatedCostMinor() { return estimatedCostMinor; }
+    public void setEstimatedCostMinor(Long value) { estimatedCostMinor = value; }
+    public String getCategory() { return category; }
+    public void setCategory(String value) { category = value; }
+    public Integer getPriority() { return priority; }
+    public void setPriority(Integer value) { priority = value; }
+    public Integer getOrderIndex() { return orderIndex; }
+    public void setOrderIndex(Integer value) { orderIndex = value; }
+    public boolean isFlexible() { return isFlexible; }
+    public void setFlexible(boolean value) { isFlexible = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
 }

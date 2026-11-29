@@ -17,8 +17,6 @@ import java.util.UUID;
         @Index(name = "idx_families_trip_id", columnList = "trip_id"),
         @Index(name = "idx_families_representative_id", columnList = "representative_id")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -49,4 +47,19 @@ public class Family {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Trip getTrip() { return trip; }
+    public void setTrip(Trip value) { trip = value; }
+    public String getName() { return name; }
+    public void setName(String value) { name = value; }
+    public User getRepresentative() { return representative; }
+    public void setRepresentative(User value) { representative = value; }
+    public Set<FamilyMember> getMembers() { return members; }
+    public void setMembers(Set<FamilyMember> value) { members = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
 }

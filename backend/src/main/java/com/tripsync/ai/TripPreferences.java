@@ -13,8 +13,6 @@ import java.util.UUID;
 @Table(name = "trip_preferences", indexes = {
         @Index(name = "idx_trip_preferences_trip_id", columnList = "trip_id", unique = true)
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -38,4 +36,15 @@ public class TripPreferences {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public Trip getTrip() { return trip; }
+    public void setTrip(Trip value) { trip = value; }
+    public String getPreferencesJson() { return preferencesJson; }
+    public void setPreferencesJson(String value) { preferencesJson = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
 }

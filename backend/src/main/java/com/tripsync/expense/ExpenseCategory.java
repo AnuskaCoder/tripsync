@@ -11,8 +11,6 @@ import java.util.UUID;
 @Table(name = "expense_categories", indexes = {
         @Index(name = "idx_expense_categories_sort_order", columnList = "sort_order")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -41,4 +39,19 @@ public class ExpenseCategory {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public String getName() { return name; }
+    public void setName(String value) { name = value; }
+    public String getIcon() { return icon; }
+    public void setIcon(String value) { icon = value; }
+    public String getColor() { return color; }
+    public void setColor(String value) { color = value; }
+    public boolean isSystem() { return isSystem; }
+    public void setSystem(boolean value) { isSystem = value; }
+    public int getSortOrder() { return sortOrder; }
+    public void setSortOrder(int value) { sortOrder = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
 }

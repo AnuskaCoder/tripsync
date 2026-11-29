@@ -14,8 +14,6 @@ import java.util.UUID;
         @Index(name = "idx_webhook_events_processed", columnList = "processed"),
         @Index(name = "idx_webhook_events_created_at", columnList = "created_at")
 })
-@Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -60,4 +58,29 @@ public class WebhookEvent {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    public UUID getId() { return id; }
+    public void setId(UUID value) { id = value; }
+    public WebhookProvider getProvider() { return provider; }
+    public void setProvider(WebhookProvider value) { provider = value; }
+    public String getEventType() { return eventType; }
+    public void setEventType(String value) { eventType = value; }
+    public UUID getPaymentId() { return paymentId; }
+    public void setPaymentId(UUID value) { paymentId = value; }
+    public String getExternalId() { return externalId; }
+    public void setExternalId(String value) { externalId = value; }
+    public String getPayload() { return payload; }
+    public void setPayload(String value) { payload = value; }
+    public String getSignature() { return signature; }
+    public void setSignature(String value) { signature = value; }
+    public boolean isProcessed() { return processed; }
+    public void setProcessed(boolean value) { processed = value; }
+    public OffsetDateTime getProcessedAt() { return processedAt; }
+    public void setProcessedAt(OffsetDateTime value) { processedAt = value; }
+    public String getErrorMessage() { return errorMessage; }
+    public void setErrorMessage(String value) { errorMessage = value; }
+    public int getRetryCount() { return retryCount; }
+    public void setRetryCount(int value) { retryCount = value; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
 }
