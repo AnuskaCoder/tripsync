@@ -86,7 +86,7 @@ public class TripParticipantService {
         // Remove from family if member
         Optional<Family> family = participant.getUser().getFamilies().stream()
                 .filter(f -> f.getTrip().getId().equals(tripId))
-                .findFirst()
+                .findFirst();
         family.ifPresent(f -> {
             familyMemberRepository.findByFamilyIdAndUserId(f.getId(), participantUserId)
                     .ifPresent(familyMemberRepository::delete);
