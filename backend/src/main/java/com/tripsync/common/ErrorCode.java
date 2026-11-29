@@ -1,9 +1,7 @@
 package com.tripsync.common;
 
-import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
-@Getter
 public enum ErrorCode {
     // Auth errors
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "AUTH_001", "Invalid email or password"),
@@ -87,5 +85,17 @@ public enum ErrorCode {
         this.httpStatus = httpStatus;
         this.code = code;
         this.defaultMessage = defaultMessage;
+    }
+
+    public HttpStatus getHttpStatus() {
+        return httpStatus;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public String getDefaultMessage() {
+        return defaultMessage;
     }
 }
