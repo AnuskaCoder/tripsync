@@ -29,4 +29,11 @@ public class SplitUpdateRequest {
     BigDecimal percentage;
 
     Boolean isExcluded;
+
+    public BeneficiaryType getBeneficiaryType() { return beneficiaryType; }
+    public UUID getBeneficiaryId() { return beneficiaryId; }
+    public Long getAmountMinor() { return amountMinor; }
+    public BigDecimal getWeight() { return weight; }
+    public BigDecimal getPercentage() { return percentage; }
+    public Boolean getIsExcluded() { return isExcluded; }
 }
