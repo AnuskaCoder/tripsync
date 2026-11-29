@@ -1,68 +1,68 @@
 package com.tripsync.family;
 
-import com.tripsync.common.TripSyncException
-import com.tripsync.common.ErrorCode
-import com.tripsync.trip.Trip
-import com.tripsync.trip.TripRepository
-import com.tripsync.trip.TripParticipant
-import com.tripsync.trip.TripParticipantRepository
-import com.tripsync.trip.ParticipantRole
-import com.tripsync.user.User
-import com.tripsync.user.UserRepository
-import lombok.RequiredArgsConstructor
-import lombok.extern.slf4j.Slf4j
-import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
+import com.tripsync.common.TripSyncException;
+import com.tripsync.common.ErrorCode;
+import com.tripsync.trip.Trip;
+import com.tripsync.trip.TripRepository;
+import com.tripsync.trip.TripParticipant;
+import com.tripsync.trip.TripParticipantRepository;
+import com.tripsync.trip.ParticipantRole;
+import com.tripsync.user.User;
+import com.tripsync.user.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List
-import java.util.UUID
+import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class FamilyService {
 
-    private final FamilyRepository familyRepository
-    private final FamilyMemberRepository familyMemberRepository
-    private final TripRepository tripRepository
-    private final TripParticipantRepository participantRepository
-    private final UserRepository userRepository
+    private final FamilyRepository familyRepository;
+    private final FamilyMemberRepository familyMemberRepository;
+    private final TripRepository tripRepository;
+    private final TripParticipantRepository participantRepository;
+    private final UserRepository userRepository;
 
     @Transactional
     public FamilyResponse createFamily(UUID tripId, UUID userId, FamilyCreateRequest request) {
         Trip trip = tripRepository.findById(tripId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND));
 
         // Check if user is trip organizer or creator
         TripParticipant participant = participantRepository.findByTripIdAndUserId(tripId, userId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED));
 
         if (participant.getRole() != ParticipantRole.CREATOR && participant.getRole() != ParticipantRole.ORGANIZER) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ORGANIZER_REQUIRED)
+            throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ORGANIZER_REQUIRED);
         }
 
         // Check if family name already exists in trip
         if (familyRepository.findByTripIdAndName(tripId, request.getName()).isPresent()) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.MEMBER_ALREADY_EXISTS, "Family with this name already exists")
+            throw new TripSyncException(com.tripsync.common.ErrorCode.MEMBER_ALREADY_EXISTS, "Family with this name already exists");
         }
 
         // Get representative user
-        UUID repId = request.getRepresentativeId() != null ? request.getRepresentativeId() : userId
+        UUID repId = request.getRepresentativeId() != null ? request.getRepresentativeId() : userId;
         User representative = userRepository.findById(repId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.USER_NOT_FOUND))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.USER_NOT_FOUND));
 
         // Verify representative is a participant
         if (!participantRepository.existsByTripIdAndUserIdAndIsActiveTrue(tripId, repId)) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED, "Representative must be a trip participant")
+            throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED, "Representative must be a trip participant");
         }
 
         Family family = Family.builder()
                 .trip(trip)
                 .name(request.getName())
                 .representative(representative)
-                .build()
+                .build();
 
-        family = familyRepository.save(family)
+        family = familyRepository.save(family);
 
         // Add representative as first member
         FamilyMember member = FamilyMember.builder()
@@ -70,92 +70,92 @@ public class FamilyService {
                 .user(representative)
                 .relation("Representative")
                 .isAdult(true)
-                .build()
-        familyMemberRepository.save(member)
+                .build();
+        familyMemberRepository.save(member);
 
-        log.info("Family created: {} in trip {}", family.getName(), tripId)
-        return FamilyResponse.from(family)
+        log.info("Family created: {} in trip {}", family.getName(), tripId);
+        return FamilyResponse.from(family);
     }
 
     public List<FamilyResponse> getFamiliesByTrip(UUID tripId, UUID userId) {
         // Check access
-        checkTripAccess(tripId, userId)
+        checkTripAccess(tripId, userId);
 
-        List<Family> families = familyRepository.findByTripId(tripId)
-        return families.stream().map(FamilyResponse::from).toList()
+        List<Family> families = familyRepository.findByTripId(tripId);
+        return families.stream().map(FamilyResponse::from).toList();
     }
 
     public FamilyResponse getFamily(UUID familyId, UUID userId) {
         Family family = familyRepository.findById(familyId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
 
-        checkTripAccess(family.getTrip().getId(), userId)
-        return FamilyResponse.from(family)
+        checkTripAccess(family.getTrip().getId(), userId);
+        return FamilyResponse.from(family);
     }
 
     @Transactional
     public FamilyResponse updateFamily(UUID familyId, UUID userId, FamilyUpdateRequest request) {
         Family family = familyRepository.findById(familyId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
 
-        checkTripOrganizerAccess(family.getTrip().getId(), userId)
+        checkTripOrganizerAccess(family.getTrip().getId(), userId);
 
         if (request.getName() != null) {
-            family.setName(request.getName())
+            family.setName(request.getName());
         }
         if (request.getRepresentativeId() != null) {
             User newRep = userRepository.findById(request.getRepresentativeId())
-                    .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.USER_NOT_FOUND))
+                    .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.USER_NOT_FOUND));
 
             // Verify new rep is a participant
             if (!participantRepository.existsByTripIdAndUserIdAndIsActiveTrue(family.getTrip().getId(), newRep.getId())) {
-                throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED, "Representative must be a trip participant")
+                throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED, "Representative must be a trip participant");
             }
 
-            family.setRepresentative(newRep)
+            family.setRepresentative(newRep);
         }
 
-        family = familyRepository.save(family)
-        return FamilyResponse.from(family)
+        family = familyRepository.save(family);
+        return FamilyResponse.from(family);
     }
 
     @Transactional
     public void deleteFamily(UUID familyId, UUID userId) {
         Family family = familyRepository.findById(familyId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
 
-        checkTripOrganizerAccess(family.getTrip().getId(), userId)
+        checkTripOrganizerAccess(family.getTrip().getId(), userId);
 
-        familyRepository.delete(family)
-        log.info("Family deleted: {}", familyId)
+        familyRepository.delete(family);
+        log.info("Family deleted: {}", familyId);
     }
 
     @Transactional
     public FamilyMemberResponse addMember(UUID familyId, UUID userId, FamilyMemberAddRequest request) {
         Family family = familyRepository.findById(familyId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
 
         // Only family representative or trip organizer can add members
         TripParticipant participant = participantRepository.findByTripIdAndUserId(family.getTrip().getId(), userId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED));
 
         if (participant.getRole() != ParticipantRole.CREATOR && 
             participant.getRole() != ParticipantRole.ORGANIZER &&
             !family.getRepresentative().getId().equals(userId)) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED)
+            throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED);
         }
 
         User newMember = userRepository.findById(request.getUserId())
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.USER_NOT_FOUND))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.USER_NOT_FOUND));
 
         // Check if user is trip participant
         if (!participantRepository.existsByTripIdAndUserIdAndIsActiveTrue(family.getTrip().getId(), newMember.getId())) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED, "User must be a trip participant")
+            throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED, "User must be a trip participant");
         }
 
         // Check if already member
         if (familyMemberRepository.existsByFamilyIdAndUserId(familyId, newMember.getId())) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.MEMBER_ALREADY_EXISTS)
+            throw new TripSyncException(com.tripsync.common.ErrorCode.MEMBER_ALREADY_EXISTS);
         }
 
         FamilyMember member = FamilyMember.builder()
@@ -163,49 +163,49 @@ public class FamilyService {
                 .user(newMember)
                 .relation(request.getRelation())
                 .isAdult(request.getIsAdult())
-                .build()
+                .build();
 
-        familyMemberRepository.save(member)
-        return toMemberResponse(member)
+        familyMemberRepository.save(member);
+        return toMemberResponse(member);
     }
 
     @Transactional
     public void removeMember(UUID familyId, UUID memberUserId, UUID userId) {
         Family family = familyRepository.findById(familyId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
 
         TripParticipant participant = participantRepository.findByTripIdAndUserId(family.getTrip().getId(), userId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED));
 
         if (participant.getRole() != ParticipantRole.CREATOR && 
             participant.getRole() != ParticipantRole.ORGANIZER &&
             !family.getRepresentative().getId().equals(userId)) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED)
+            throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED);
         }
 
         // Cannot remove representative
         if (family.getRepresentative().getId().equals(memberUserId)) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.CANNOT_REMOVE_REPRESENTATIVE)
+            throw new TripSyncException(com.tripsync.common.ErrorCode.CANNOT_REMOVE_REPRESENTATIVE);
         }
 
         FamilyMember member = familyMemberRepository.findByFamilyIdAndUserId(familyId, memberUserId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
 
-        familyMemberRepository.delete(member)
+        familyMemberRepository.delete(member);
     }
 
     private void checkTripAccess(UUID tripId, UUID userId) {
         if (!participantRepository.existsByTripIdAndUserIdAndIsActiveTrue(tripId, userId)) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED)
+            throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED);
         }
     }
 
     private void checkTripOrganizerAccess(UUID tripId, UUID userId) {
         TripParticipant participant = participantRepository.findByTripIdAndUserId(tripId, userId)
-                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED));
 
         if (participant.getRole() != ParticipantRole.CREATOR && participant.getRole() != ParticipantRole.ORGANIZER) {
-            throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ORGANIZER_REQUIRED)
+            throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ORGANIZER_REQUIRED);
         }
     }
 
@@ -218,6 +218,6 @@ public class FamilyService {
                 .relation(member.getRelation())
                 .isAdult(member.getIsAdult())
                 .createdAt(member.getCreatedAt())
-                .build()
+                .build();
     }
 }
