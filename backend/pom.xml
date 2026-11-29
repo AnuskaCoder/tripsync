@@ -212,6 +212,10 @@
                     <source>21</source>
                     <target>21</target>
                     <proc>full</proc>
+                    <annotationProcessors>
+                        <annotationProcessor>lombok.launch.AnnotationProcessorHider$AnnotationProcessor</annotationProcessor>
+                        <annotationProcessor>org.mapstruct.ap.MappingProcessor</annotationProcessor>
+                    </annotationProcessors>
                     <excludes>
                         <exclude>com/tripsync/ai/**</exclude>
                     </excludes>
