@@ -214,6 +214,7 @@
                     <target>21</target>
                     <excludes>
                         <exclude>com/tripsync/ai/**</exclude>
+                        <exclude>com/tripsync/expense/**</exclude>
                     </excludes>
                     <annotationProcessorPaths>
                         <path>
