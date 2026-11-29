@@ -18,4 +18,7 @@ public class FamilyCreateRequest {
     private String name;
 
     private UUID representativeId;
+
+    public String getName() { return name; }
+    public UUID getRepresentativeId() { return representativeId; }
 }

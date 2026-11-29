@@ -48,6 +48,16 @@ public class Family {
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
 
+    public static Builder builder() { return new Builder(); }
+    public static class Builder {
+        private final Family value = new Family();
+        public Builder trip(Trip v) { value.trip = v; return this; }
+        public Builder name(String v) { value.name = v; return this; }
+        public Builder representative(User v) { value.representative = v; return this; }
+        public Builder members(Set<FamilyMember> v) { value.members = v; return this; }
+        public Family build() { return value; }
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID value) { id = value; }
     public Trip getTrip() { return trip; }
