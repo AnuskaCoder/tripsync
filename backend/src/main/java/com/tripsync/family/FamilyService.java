@@ -13,14 +13,17 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class FamilyService {
+
+    private static final Logger log = LoggerFactory.getLogger(FamilyService.class);
 
     private final FamilyRepository familyRepository;
     private final FamilyMemberRepository familyMemberRepository;

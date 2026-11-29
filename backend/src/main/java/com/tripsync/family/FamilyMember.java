@@ -40,6 +40,14 @@ public class FamilyMember {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    public static Builder builder() { return new Builder(); }
+    public static class Builder {
+        private final FamilyMember value = new FamilyMember();
+        public Builder family(Family v){value.family=v;return this;} public Builder user(User v){value.user=v;return this;}
+        public Builder relation(String v){value.relation=v;return this;} public Builder isAdult(boolean v){value.isAdult=v;return this;}
+        public FamilyMember build(){return value;}
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID value) { id = value; }
     public Family getFamily() { return family; }

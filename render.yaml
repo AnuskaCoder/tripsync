@@ -4,7 +4,6 @@ services:
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
-    dockerContext: .
     plan: free
     healthCheckPath: /api/actuator/health
     autoDeploy: true
@@ -37,7 +36,6 @@ services:
     runtime: docker
     rootDir: ai-service
     dockerfilePath: ./Dockerfile
-    dockerContext: .
     plan: free
     healthCheckPath: /health
     autoDeploy: true
@@ -57,4 +55,16 @@ services:
       - key: BACKEND_AI_API_KEY
         sync: false
       - key: REDIS_URL
+        sync: false
+
+  - type: web
+    name: tripsync-frontend
+    runtime: docker
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: VITE_API_URL
         sync: false

@@ -16,6 +16,12 @@ public class SplitValidationResponse {
     Long differenceMinor;
     List<String> errors;
 
+    public SplitValidationResponse(Boolean valid, Long totalAllocatedMinor, Long expenseAmountMinor,
+                                   Long differenceMinor, List<String> errors) {
+        this.valid=valid; this.totalAllocatedMinor=totalAllocatedMinor; this.expenseAmountMinor=expenseAmountMinor;
+        this.differenceMinor=differenceMinor; this.errors=errors;
+    }
+
     public static Builder builder() { return new Builder(); }
     public static class Builder {
         private final SplitValidationResponse value = new SplitValidationResponse();
