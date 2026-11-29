@@ -20,6 +20,10 @@ public class UserPrincipal implements UserDetails {
     private final List<String> roles;
     private final boolean enabled;
 
+    public UUID getUserId() {
+        return userId;
+    }
+
     public static UserPrincipal create(com.tripsync.user.User user) {
         List<String> roles = user.getRoles().stream()
                 .map(role -> "ROLE_" + role.name())
