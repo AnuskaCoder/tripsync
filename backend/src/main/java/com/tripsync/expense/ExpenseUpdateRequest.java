@@ -37,4 +37,15 @@ public class ExpenseUpdateRequest {
     ExpenseStatus status;
 
     List<CustomSplitRequest> customSplits;
+
+    public String getTitle() { return title; }
+    public Long getAmountMinor() { return amountMinor; }
+    public UUID getCategoryId() { return categoryId; }
+    public String getDescription() { return description; }
+    public OffsetDateTime getExpenseDate() { return expenseDate; }
+    public UUID getPaidBy() { return paidBy; }
+    public SplitMethod getSplitMethod() { return splitMethod; }
+    public String getReceiptUrl() { return receiptUrl; }
+    public ExpenseStatus getStatus() { return status; }
+    public List<CustomSplitRequest> getCustomSplits() { return customSplits; }
 }
