@@ -27,8 +27,8 @@ import com.tripsync.user.User;
 import com.tripsync.user.UserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,9 +38,9 @@ import java.util.stream.Collectors;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
-@Slf4j
 public class AiCopilotService {
+
+    private static final Logger log = LoggerFactory.getLogger(AiCopilotService.class);
 
     private final AiProviderFactory providerFactory;
     private final TripRepository tripRepository;
@@ -53,6 +53,26 @@ public class AiCopilotService {
     private final AiConversationRepository conversationRepository;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
+
+    public AiCopilotService(AiProviderFactory providerFactory, TripRepository tripRepository,
+                            TripParticipantRepository participantRepository, FamilyRepository familyRepository,
+                            ExpenseRepository expenseRepository, TripItineraryRepository itineraryRepository,
+                            TripPreferencesRepository preferencesRepository,
+                            AiRecommendationRepository recommendationRepository,
+                            AiConversationRepository conversationRepository, UserRepository userRepository,
+                            ObjectMapper objectMapper) {
+        this.providerFactory = providerFactory;
+        this.tripRepository = tripRepository;
+        this.participantRepository = participantRepository;
+        this.familyRepository = familyRepository;
+        this.expenseRepository = expenseRepository;
+        this.itineraryRepository = itineraryRepository;
+        this.preferencesRepository = preferencesRepository;
+        this.recommendationRepository = recommendationRepository;
+        this.conversationRepository = conversationRepository;
+        this.userRepository = userRepository;
+        this.objectMapper = objectMapper;
+    }
 
     // ============================================
     // ITINERARY GENERATION
