@@ -36,4 +36,5 @@ public class SplitUpdateRequest {
     public BigDecimal getWeight() { return weight; }
     public BigDecimal getPercentage() { return percentage; }
     public Boolean getIsExcluded() { return isExcluded; }
+    public boolean isExcluded() { return Boolean.TRUE.equals(isExcluded); }
 }
