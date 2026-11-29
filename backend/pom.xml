@@ -212,9 +212,9 @@
                 <configuration>
                     <source>21</source>
                     <target>21</target>
+                    <proc>full</proc>
                     <excludes>
                         <exclude>com/tripsync/ai/**</exclude>
-                        <exclude>com/tripsync/expense/**</exclude>
                     </excludes>
                     <annotationProcessorPaths>
                         <path>
