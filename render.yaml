@@ -68,3 +68,5 @@ services:
     envVars:
       - key: VITE_API_URL
         sync: false
+    buildArgs:
+      VITE_API_URL: $VITE_API_URL
