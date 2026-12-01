@@ -93,14 +93,14 @@ public class MediaService {
         Media media = Media.builder()
                 .trip(trip)
                 .uploadedBy(user)
-                .fileUrl(request.getFileUrl())
-                .thumbnailUrl(request.getThumbnailUrl())
-                .fileType(request.getFileType())
-                .fileSize(request.getFileSize())
-                .caption(request.getCaption())
-                .takenAt(request.getTakenAt())
-                .latitude(request.getLatitude())
-                .longitude(request.getLongitude())
+                .fileUrl(request.fileUrl())
+                .thumbnailUrl(request.thumbnailUrl())
+                .fileType(request.fileType())
+                .fileSize(request.fileSize())
+                .caption(request.caption())
+                .takenAt(request.takenAt())
+                .latitude(request.latitude())
+                .longitude(request.longitude())
                 .build();
 
         media = mediaRepository.save(media);

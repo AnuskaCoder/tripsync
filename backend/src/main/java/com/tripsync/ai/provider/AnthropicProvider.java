@@ -132,9 +132,15 @@ public class AnthropicProvider implements AiProvider {
                     }
                     return new HashMap<String, Object>();
                 }).toList();
-                return Map.of("role", msg.role(), "content", parts);
+                Map<String, Object> message = new HashMap<>();
+                message.put("role", msg.role());
+                message.put("content", parts);
+                return message;
             }
-            return Map.of("role", msg.role(), "content", msg.content());
+            Map<String, Object> message = new HashMap<>();
+            message.put("role", msg.role());
+            message.put("content", msg.content());
+            return message;
         }).toList();
     }
 

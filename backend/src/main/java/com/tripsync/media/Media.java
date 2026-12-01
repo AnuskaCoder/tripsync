@@ -82,6 +82,25 @@ public class Media {
     @Transient
     private Boolean liked = false;
 
+    public Media() {}
+
+    public static Builder builder() { return new Builder(); }
+
+    public static class Builder {
+        private final Media value = new Media();
+        public Builder trip(Trip v) { value.trip = v; return this; }
+        public Builder uploadedBy(User v) { value.uploadedBy = v; return this; }
+        public Builder fileUrl(String v) { value.fileUrl = v; return this; }
+        public Builder thumbnailUrl(String v) { value.thumbnailUrl = v; return this; }
+        public Builder fileType(String v) { value.fileType = v; return this; }
+        public Builder fileSize(Long v) { value.fileSize = v; return this; }
+        public Builder caption(String v) { value.caption = v; return this; }
+        public Builder takenAt(OffsetDateTime v) { value.takenAt = v; return this; }
+        public Builder latitude(Double v) { value.latitude = v; return this; }
+        public Builder longitude(Double v) { value.longitude = v; return this; }
+        public Media build() { return value; }
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID value) { id = value; }
     public Trip getTrip() { return trip; }
