@@ -107,8 +107,8 @@ public class MediaService {
 
         // Create activity feed entry
         createActivityFeed(tripId, userId, ActivityType.MEDIA_UPLOAD,
-                String.format("%s uploaded a %s", user.getFullName(), getMediaTypeLabel(request.getFileType())),
-                "MEDIA", media.getId(), Map.of("fileType", request.getFileType()));
+                String.format("%s uploaded a %s", user.getFullName(), getMediaTypeLabel(request.fileType())),
+                "MEDIA", media.getId(), Map.of("fileType", request.fileType()));
 
         log.info("Media uploaded: {} by user {} for trip {}", media.getId(), userId, tripId);
         return toResponse(media, userId);
@@ -157,8 +157,8 @@ public class MediaService {
             }
         }
 
-        if (request.getCaption() != null) {
-            media.setCaption(request.getCaption());
+        if (request.caption() != null) {
+            media.setCaption(request.caption());
         }
 
         media = mediaRepository.save(media);
