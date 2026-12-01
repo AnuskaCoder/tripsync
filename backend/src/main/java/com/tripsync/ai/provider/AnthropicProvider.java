@@ -10,6 +10,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -115,15 +116,21 @@ public class AnthropicProvider implements AiProvider {
             if (msg.contentParts() != null && !msg.contentParts().isEmpty()) {
                 List<Map<String, Object>> parts = msg.contentParts().stream().map(part -> {
                     if ("text".equals(part.type())) {
-                        return Map.of("type", "text", "text", part.text());
+                        Map<String, Object> textPart = new HashMap<>();
+                        textPart.put("type", "text");
+                        textPart.put("text", part.text());
+                        return textPart;
                     } else if ("image_url".equals(part.type())) {
-                        return Map.of("type", "image", "source", Map.of(
-                            "type", "base64",
-                            "media_type", "image/jpeg",
-                            "data", part.imageUrl().url().replace("data:image/jpeg;base64,", "")
-                        ));
+                        Map<String, Object> source = new HashMap<>();
+                        source.put("type", "base64");
+                        source.put("media_type", "image/jpeg");
+                        source.put("data", part.imageUrl().url().replace("data:image/jpeg;base64,", ""));
+                        Map<String, Object> imagePart = new HashMap<>();
+                        imagePart.put("type", "image");
+                        imagePart.put("source", source);
+                        return imagePart;
                     }
-                    return Map.of();
+                    return new HashMap<String, Object>();
                 }).toList();
                 return Map.of("role", msg.role(), "content", parts);
             }

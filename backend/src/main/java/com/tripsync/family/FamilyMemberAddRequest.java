@@ -20,4 +20,16 @@ public class FamilyMemberAddRequest {
     private String relation;
 
     private Boolean isAdult = true;
+
+    public UUID getUserId() {
+        return userId;
+    }
+
+    public String getRelation() {
+        return relation;
+    }
+
+    public Boolean getIsAdult() {
+        return isAdult;
+    }
 }
