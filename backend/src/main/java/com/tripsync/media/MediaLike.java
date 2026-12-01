@@ -33,6 +33,17 @@ public class MediaLike {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    public MediaLike() {}
+
+    public static Builder builder() { return new Builder(); }
+
+    public static class Builder {
+        private final MediaLike value = new MediaLike();
+        public Builder media(Media v) { value.media = v; return this; }
+        public Builder user(User v) { value.user = v; return this; }
+        public MediaLike build() { return value; }
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID value) { id = value; }
     public Media getMedia() { return media; }

@@ -22,6 +22,8 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -35,6 +37,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class MediaService {
+    private static final Logger log = LoggerFactory.getLogger(MediaService.class);
 
     private final MediaRepository mediaRepository;
     private final MediaCommentRepository commentRepository;
@@ -280,8 +283,8 @@ public class MediaService {
         MediaComment comment = MediaComment.builder()
                 .media(media)
                 .user(user)
-                .content(request.getContent())
-                .parentCommentId(request.getParentCommentId())
+                .content(request.content())
+                .parentCommentId(request.parentCommentId())
                 .build();
 
         comment = commentRepository.save(comment);

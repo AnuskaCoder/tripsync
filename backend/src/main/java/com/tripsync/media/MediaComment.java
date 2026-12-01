@@ -48,6 +48,19 @@ public class MediaComment {
     @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
 
+    public MediaComment() {}
+
+    public static Builder builder() { return new Builder(); }
+
+    public static class Builder {
+        private final MediaComment value = new MediaComment();
+        public Builder media(Media v) { value.media = v; return this; }
+        public Builder user(User v) { value.user = v; return this; }
+        public Builder content(String v) { value.content = v; return this; }
+        public Builder parentCommentId(UUID v) { value.parentCommentId = v; return this; }
+        public MediaComment build() { return value; }
+    }
+
     public UUID getId() { return id; }
     public void setId(UUID value) { id = value; }
     public Media getMedia() { return media; }
