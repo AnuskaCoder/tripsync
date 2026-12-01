@@ -24,6 +24,22 @@ public class FamilyResponse {
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
 
+    public static Builder builder() { return new Builder(); }
+
+    public static class Builder {
+        private final FamilyResponse value = new FamilyResponse();
+        public Builder id(UUID v) { value.id = v; return this; }
+        public Builder tripId(UUID v) { value.tripId = v; return this; }
+        public Builder name(String v) { value.name = v; return this; }
+        public Builder representativeId(UUID v) { value.representativeId = v; return this; }
+        public Builder representative(User v) { value.representative = v; return this; }
+        public Builder memberCount(Integer v) { value.memberCount = v; return this; }
+        public Builder members(List<FamilyMemberResponse> v) { value.members = v; return this; }
+        public Builder createdAt(OffsetDateTime v) { value.createdAt = v; return this; }
+        public Builder updatedAt(OffsetDateTime v) { value.updatedAt = v; return this; }
+        public FamilyResponse build() { return value; }
+    }
+
     public static FamilyResponse from(Family family) {
         return FamilyResponse.builder()
                 .id(family.getId())
@@ -50,4 +66,18 @@ class FamilyMemberResponse {
     private String relation;
     private Boolean isAdult;
     private OffsetDateTime createdAt;
+
+    public static Builder builder() { return new Builder(); }
+
+    public static class Builder {
+        private final FamilyMemberResponse value = new FamilyMemberResponse();
+        public Builder id(UUID v) { value.id = v; return this; }
+        public Builder familyId(UUID v) { value.familyId = v; return this; }
+        public Builder userId(UUID v) { value.userId = v; return this; }
+        public Builder user(User v) { value.user = v; return this; }
+        public Builder relation(String v) { value.relation = v; return this; }
+        public Builder isAdult(Boolean v) { value.isAdult = v; return this; }
+        public Builder createdAt(OffsetDateTime v) { value.createdAt = v; return this; }
+        public FamilyMemberResponse build() { return value; }
+    }
 }

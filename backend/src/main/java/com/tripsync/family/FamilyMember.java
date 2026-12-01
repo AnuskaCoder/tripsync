@@ -57,6 +57,7 @@ public class FamilyMember {
     public String getRelation() { return relation; }
     public void setRelation(String value) { relation = value; }
     public boolean isAdult() { return isAdult; }
+    public boolean getIsAdult() { return isAdult; }
     public void setAdult(boolean value) { isAdult = value; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
