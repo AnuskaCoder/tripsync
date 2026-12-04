@@ -30,6 +30,9 @@ dev = [
     "black>=23.0.0",
 ]
 
+[tool.setuptools]
+packages = ["app", "app.api", "app.api.v1", "app.core", "app.models", "app.services", "app.tools"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
