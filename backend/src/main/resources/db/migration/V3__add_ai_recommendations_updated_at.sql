@@ -1,0 +1,2 @@
+ALTER TABLE ai_recommendations
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
