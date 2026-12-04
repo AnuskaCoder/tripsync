@@ -31,11 +31,12 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
     List<Expense> findConfirmedByTripId(@Param("tripId") UUID tripId);
 
     @Query("SELECT e FROM Expense e WHERE e.trip.id = :tripId AND e.deletedAt IS NULL ORDER BY e.expenseDate DESC")
-    List<Expense> findRecentByTripId(@Param("tripId") UUID tripId, int limit);
+    Page<Expense> findRecentByTripId(@Param("tripId") UUID tripId, Pageable pageable);
 
     Optional<Expense> findByIdAndTripIdAndDeletedAtIsNull(UUID id, UUID tripId);
 
     long countByTripIdAndDeletedAtIsNull(UUID tripId);
 
+    @Query("SELECT c FROM ExpenseCategory c")
     List<ExpenseCategory> findAllCategories();
 }

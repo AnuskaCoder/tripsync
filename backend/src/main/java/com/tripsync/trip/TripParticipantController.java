@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/trips/{tripId}/participants")
+@RequestMapping("/v1/trips/{tripId}/participants")
 @RequiredArgsConstructor
 public class TripParticipantController {
 

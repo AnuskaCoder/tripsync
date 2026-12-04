@@ -16,7 +16,7 @@ import com.tripsync.common.TripStatus;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/trips")
+@RequestMapping("/v1/trips")
 @RequiredArgsConstructor
 public class TripController {
 

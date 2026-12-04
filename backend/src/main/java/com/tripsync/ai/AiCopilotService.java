@@ -282,7 +282,8 @@ public class AiCopilotService {
 
         // Build context
         List<TripParticipant> participants = participantRepository.findActiveByTripId(tripId);
-        List<Expense> recentExpenses = expenseRepository.findRecentByTripId(tripId, 10);
+        List<Expense> recentExpenses = expenseRepository.findRecentByTripId(
+                tripId, org.springframework.data.domain.PageRequest.of(0, 10)).getContent();
         TripItinerary activeItinerary = itineraryRepository.findActiveByTripId(tripId).orElse(null);
 
         String context = PromptTemplates.buildChatContext(trip, participants, recentExpenses, activeItinerary);

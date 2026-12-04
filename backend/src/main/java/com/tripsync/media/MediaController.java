@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/trips/{tripId}/media")
+@RequestMapping("/v1/trips/{tripId}/media")
 @RequiredArgsConstructor
 public class MediaController {
 

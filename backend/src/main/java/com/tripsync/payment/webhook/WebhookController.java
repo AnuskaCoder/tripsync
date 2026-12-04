@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/webhooks")
+@RequestMapping("/v1/webhooks")
 @RequiredArgsConstructor
 @Slf4j
 public class WebhookController {

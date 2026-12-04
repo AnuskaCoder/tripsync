@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/trips/{tripId}/families")
+@RequestMapping("/v1/trips/{tripId}/families")
 @RequiredArgsConstructor
 public class FamilyController {
 

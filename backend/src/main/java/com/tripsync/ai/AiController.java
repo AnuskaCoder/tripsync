@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/trips/{tripId}/ai")
+@RequestMapping("/v1/trips/{tripId}/ai")
 @RequiredArgsConstructor
 public class AiController {
 

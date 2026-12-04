@@ -13,12 +13,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
 
-public final class SplitEngine {
+@Component
+public class SplitEngine {
 
-    private SplitEngine() {}
-
-    public static SplitResult calculateSplits(
+    public SplitResult calculateSplits(
             long amountMinor,
             SplitMethod method,
             List<TripParticipant> participants,

@@ -10,12 +10,12 @@ import com.tripsync.user.User;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
 
-public final class SettlementEngine {
+@Component
+public class SettlementEngine {
 
-    private SettlementEngine() {}
-
-    public static SettlementResult calculateBalances(
+    public SettlementResult calculateBalances(
             List<Expense> expenses,
             List<TripParticipant> participants,
             List<Family> families,
