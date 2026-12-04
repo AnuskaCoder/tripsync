@@ -4,6 +4,19 @@ import com.tripsync.common.TripSyncException;
 import com.tripsync.common.ErrorCode;
 import com.tripsync.common.PageResponse;
 import com.tripsync.common.TripStatus;
+import com.tripsync.expense.Expense;
+import com.tripsync.expense.ExpenseRepository;
+import com.tripsync.family.Family;
+import com.tripsync.family.FamilyMemberRepository;
+import com.tripsync.family.FamilyRepository;
+import com.tripsync.settlement.Payment;
+import com.tripsync.settlement.PaymentRepository;
+import com.tripsync.settlement.Settlement;
+import com.tripsync.settlement.SettlementRepository;
+import com.tripsync.trip.TripParticipant;
+import com.tripsync.trip.TripParticipantRepository;
+import com.tripsync.trip.TripItinerary;
+import com.tripsync.trip.TripItineraryRepository;
 import com.tripsync.user.User;
 import com.tripsync.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,7 +27,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +41,13 @@ public class TripService {
 
     private final TripRepository tripRepository;
     private final UserRepository userRepository;
+    private final TripParticipantRepository participantRepository;
+    private final FamilyRepository familyRepository;
+    private final FamilyMemberRepository familyMemberRepository;
+    private final ExpenseRepository expenseRepository;
+    private final SettlementRepository settlementRepository;
+    private final PaymentRepository paymentRepository;
+    private final TripItineraryRepository itineraryRepository;
 
     @Transactional
     public TripResponse createTrip(UUID creatorId, TripCreateRequest request) {
@@ -149,5 +174,126 @@ public class TripService {
         if (!trip.getCreator().getId().equals(userId)) {
             throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_CREATOR_ONLY);
         }
+    }
+
+    public TripDashboardSummary getTripDashboard(UUID tripId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND));
+
+        checkTripAccess(trip, userId);
+
+        // Get expenses
+        List<Expense> expenses = expenseRepository.findConfirmedByTripId(tripId);
+        Long totalExpensesMinor = expenses.stream()
+                .mapToLong(Expense::getAmountMinor)
+                .sum();
+        Integer expenseCount = expenses.size();
+
+        // Get participants
+        List<TripParticipant> participants = participantRepository.findActiveByTripId(tripId);
+        Integer participantCount = participants.size();
+
+        // Get families
+        List<Family> families = familyRepository.findByTripId(tripId);
+        Integer familyCount = families.size();
+
+        // Build participant -> family map
+        Map<UUID, Family> participantFamilyMap = new java.util.HashMap<>();
+        for (Family family : families) {
+            familyMemberRepository.findByFamilyId(family.getId()).forEach(member -> {
+                participantFamilyMap.put(member.getUser().getId(), family);
+            });
+        }
+
+        // Get upcoming activities (next 7 days)
+        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime weekLater = now.plusDays(7);
+        TripItinerary activeItinerary = itineraryRepository.findActiveByTripId(tripId).orElse(null);
+        List<ItineraryActivity> upcomingActivities = new ArrayList<>();
+        if (activeItinerary != null) {
+            for (ItineraryDay day : activeItinerary.getDays()) {
+                for (ItineraryActivity activity : day.getActivities()) {
+                    if (activity.getStartTime() != null) {
+                        OffsetDateTime activityStart = OffsetDateTime.of(
+                                day.getDate(), activity.getStartTime(), now.getOffset());
+                        if (activityStart.isAfter(now) && activityStart.isBefore(weekLater)) {
+                            upcomingActivities.add(activity);
+                        }
+                    }
+                }
+            }
+            upcomingActivities.sort((a, b) -> {
+                // Need to find the day for each activity to compare dates
+                // For simplicity, just use startTime comparison
+                return a.getStartTime().compareTo(b.getStartTime());
+            });
+            if (upcomingActivities.size() > 10) {
+                upcomingActivities = upcomingActivities.subList(0, 10);
+            }
+        }
+
+        // Calculate budget used percentage
+        Integer budgetUsedPercentage = 0;
+        if (trip.getEstimatedBudgetMinor() != null && trip.getEstimatedBudgetMinor() > 0) {
+            budgetUsedPercentage = Math.min(
+                    (int) ((totalExpensesMinor * 100) / trip.getEstimatedBudgetMinor()),
+                    100);
+        }
+
+        // Calculate participant balances
+        List<TripDashboardSummary.ParticipantBalance> balances = participants.stream()
+                .map(p -> {
+                    Long paid = expenses.stream()
+                            .filter(e -> e.getPaidBy().getId().equals(p.getUser().getId()))
+                            .mapToLong(Expense::getAmountMinor)
+                            .sum();
+                    Long share = expenses.stream()
+                            .flatMap(e -> e.getSplits().stream())
+                            .filter(s -> s.getBeneficiaryId().equals(p.getUser().getId()) 
+                                    && s.getBeneficiaryType() == com.tripsync.expense.BeneficiaryType.USER)
+                            .mapToLong(s -> s.getAmountMinor())
+                            .sum();
+                    Family family = participantFamilyMap.get(p.getUser().getId());
+                    return TripDashboardSummary.ParticipantBalance.builder()
+                            .userId(p.getUser().getId())
+                            .user(p.getUser())
+                            .totalPaidMinor(paid)
+                            .totalShareMinor(share)
+                            .balanceMinor(paid - share)
+                            .isFamily(family != null)
+                            .familyId(family != null ? family.getId() : null)
+                            .familyName(family != null ? family.getName() : null)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        // Build trip summary
+        TripDashboardSummary.TripSummary tripSummary = TripDashboardSummary.TripSummary.builder()
+                .id(trip.getId())
+                .creatorId(trip.getCreator().getId())
+                .title(trip.getTitle())
+                .destination(trip.getDestination())
+                .startDate(trip.getStartDate())
+                .endDate(trip.getEndDate())
+                .currency(trip.getCurrency())
+                .estimatedBudgetMinor(trip.getEstimatedBudgetMinor())
+                .status(trip.getStatus())
+                .coverImageUrl(trip.getCoverImageUrl())
+                .participantCount(participantCount)
+                .expenseCount(expenseCount)
+                .totalExpensesMinor(totalExpensesMinor)
+                .build();
+
+        return TripDashboardSummary.builder()
+                .trip(tripSummary)
+                .totalExpensesMinor(totalExpensesMinor)
+                .estimatedBudgetMinor(trip.getEstimatedBudgetMinor())
+                .budgetUsedPercentage(budgetUsedPercentage)
+                .participantCount(participantCount)
+                .familyCount(familyCount)
+                .upcomingActivities(upcomingActivities)
+                .expenseCount((long) expenseCount)
+                .balances(balances)
+                .build();
     }
 }

@@ -1,16 +1,38 @@
-import { BarChart2, DollarSign, TrendingUp, Users, PieChart, Download, Calendar, Filter, MoreHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { DollarSign, TrendingUp, PieChart, Download } from 'lucide-react';
+import { useState, useMemo } from 'react';
 import { formatCurrency, formatDate, cn } from '@/utils/cn';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
   PieChart as RechartsPieChart, Pie, Cell,
 } from 'recharts';
+import { expenseApi } from '@/services/expenseApi';
+import { settlementApi } from '@/services/settlementApi';
+import { useParams } from 'react-router-dom';
+import type { Expense, ParticipantBalance } from '@/types';
+
+const CATEGORY_COLORS: Record<string, string> = {
+  'Hotels & Accommodation': '#3B82F6',
+  Flights: '#10B981',
+  'Food & Restaurants': '#F59E0B',
+  'Activities & Entertainment': '#8B5CF6',
+  'Local Transportation': '#EF4444',
+  Shopping: '#84CC16',
+  Other: '#6B7280',
+  Transport: '#EF4444',
+  Train: '#10B981',
+  Bus: '#F59E0B',
+  Car: '#EF4444',
+  Tickets: '#14B8A6',
+  'Emergency Expenses': '#DC2626',
+};
 
 interface CategorySpending {
   category: string;
   amount: number;
   percentage: number;
   color: string;
+  count: number;
 }
 
 interface FamilySpending {
@@ -25,39 +47,203 @@ interface DailySpending {
   amount: number;
 }
 
-const mockCategorySpending: CategorySpending[] = [
-  { category: 'Hotels & Accommodation', amount: 4500000, percentage: 41, color: '#3B82F6' },
-  { category: 'Flights', amount: 2800000, percentage: 26, color: '#10B981' },
-  { category: 'Food & Restaurants', amount: 1200000, percentage: 11, color: '#F59E0B' },
-  { category: 'Activities & Entertainment', amount: 800000, percentage: 7, color: '#8B5CF6' },
-  { category: 'Local Transportation', amount: 600000, percentage: 5, color: '#EF4444' },
-  { category: 'Shopping', amount: 400000, percentage: 4, color: '#EC4899' },
-  { category: 'Other', amount: 700000, percentage: 6, color: '#6B7280' },
-];
-
-const mockFamilySpending: FamilySpending[] = [
-  { family: 'Wilson Family', amount: 2100000, percentage: 38, color: '#3B82F6' },
-  { family: 'Smith Family', amount: 1800000, percentage: 32, color: '#10B981' },
-  { family: 'Individual Participants', amount: 1700000, percentage: 30, color: '#F59E0B' },
-];
-
-const mockDailySpending: DailySpending[] = [
-  { date: '2025-01-15', amount: 4800000 },
-  { date: '2025-01-16', amount: 1200000 },
-  { date: '2025-01-17', amount: 900000 },
-  { date: '2025-01-18', amount: 600000 },
-  { date: '2025-01-19', amount: 300000 },
-  { date: '2025-01-20', amount: 200000 },
-];
-
-const totalSpent = mockCategorySpending.reduce((sum, c) => sum + c.amount, 0);
-const budget = 5000000;
-const budgetUsed = Math.round((totalSpent / budget) * 100);
-
-const COLORS = mockCategorySpending.map(c => c.color);
+function AnalyticsSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 animate-pulse">
+        <div>
+          <div className="h-6 w-48 bg-navy-200 rounded" />
+          <div className="h-4 w-64 bg-navy-200 rounded mt-1" />
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="h-10 w-32 bg-navy-200 rounded" />
+          <div className="h-10 w-32 bg-navy-200 rounded" />
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="card animate-pulse">
+            <div className="card-body">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="h-3 w-24 bg-navy-200 rounded" />
+                  <div className="h-6 w-32 bg-navy-200 rounded mt-2" />
+                </div>
+                <div className="h-12 w-12 bg-navy-200 rounded-lg" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {[1, 2].map((i) => (
+          <div key={i} className="card animate-pulse">
+            <div className="card-header">
+              <div className="h-5 w-48 bg-navy-200 rounded" />
+            </div>
+            <div className="card-body h-80 bg-navy-200 rounded" />
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {[1, 2].map((i) => (
+          <div key={i} className="card animate-pulse">
+            <div className="card-header">
+              <div className="h-5 w-48 bg-navy-200 rounded" />
+            </div>
+            <div className="card-body h-80 bg-navy-200 rounded" />
+          </div>
+        ))}
+      </div>
+      <div className="card animate-pulse">
+        <div className="card-header">
+          <div className="h-5 w-48 bg-navy-200 rounded" />
+        </div>
+        <div className="card-body">
+          <div className="h-4 w-full bg-navy-200 rounded mb-4" />
+          {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <div key={i} className="h-12 bg-navy-50 border-b border-navy-200" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function TripAnalyticsPage() {
+  const { tripId } = useParams<{ tripId: string }>();
   const [dateRange, setDateRange] = useState<'all' | 'week' | 'month'>('all');
+
+  const { data: expensesData, isLoading: expensesLoading, error: expensesError } = useQuery({
+    queryKey: ['tripExpenses', tripId],
+    queryFn: () => expenseApi.getExpenses(tripId!, { size: 1000 }),
+    enabled: !!tripId,
+  });
+
+  const { data: balancesData, isLoading: balancesLoading, error: balancesError } = useQuery({
+    queryKey: ['tripBalances', tripId],
+    queryFn: () => settlementApi.getBalances(tripId!),
+    enabled: !!tripId,
+  });
+
+  const isLoading = expensesLoading || balancesLoading;
+  const error = expensesError || balancesError;
+
+  const expenses = expensesData?.content || [];
+  const balances = balancesData?.balances || [];
+
+  // Compute category spending
+  const categorySpending = useMemo((): CategorySpending[] => {
+    const categoryMap = new Map<string, { amount: number; count: number }>();
+    
+    expenses.forEach((expense: Expense) => {
+      const category = expense.category?.name || 'Other';
+      const existing = categoryMap.get(category) || { amount: 0, count: 0 };
+      existing.amount += expense.amountMinor || 0;
+      existing.count += 1;
+      categoryMap.set(category, existing);
+    });
+
+    const total = Array.from(categoryMap.values()).reduce((sum, c) => sum + c.amount, 0);
+    
+    return Array.from(categoryMap.entries())
+      .map(([category, data]) => ({
+        category,
+        amount: data.amount,
+        percentage: total > 0 ? Math.round((data.amount / total) * 100) : 0,
+        color: CATEGORY_COLORS[category] || '#6B7280',
+        count: data.count,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [expenses]);
+
+  // Compute family spending
+  const familySpending = useMemo((): FamilySpending[] => {
+    const familyMap = new Map<string, number>();
+    
+    balances.forEach((balance: ParticipantBalance) => {
+      const key = balance.familyName || balance.user?.fullName || 'Individual Participants';
+      const existing = familyMap.get(key) || 0;
+      familyMap.set(key, existing + (balance.totalPaidMinor || 0));
+    });
+
+    const total = Array.from(familyMap.values()).reduce((sum, a) => sum + a, 0);
+    const familyColors = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#06B6D4', '#84CC16', '#F97316'];
+    
+    return Array.from(familyMap.entries())
+      .map(([family, amount], index) => ({
+        family,
+        amount,
+        percentage: total > 0 ? Math.round((amount / total) * 100) : 0,
+        color: familyColors[index % familyColors.length],
+      }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [balances]);
+
+  // Compute daily spending
+  const dailySpending = useMemo((): DailySpending[] => {
+    const dailyMap = new Map<string, number>();
+    
+    expenses.forEach((expense: Expense) => {
+      if (expense.expenseDate) {
+        const date = expense.expenseDate.split('T')[0]; // Get date part only
+        const existing = dailyMap.get(date) || 0;
+        dailyMap.set(date, existing + (expense.amountMinor || 0));
+      }
+    });
+
+    return Array.from(dailyMap.entries())
+      .map(([date, amount]) => ({ date, amount }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [expenses]);
+
+  // Top spenders from balances
+  const topSpenders = useMemo(() => {
+    return balances
+      .map((balance: ParticipantBalance) => ({
+        name: balance.user?.fullName || 'Unknown',
+        avatar: balance.user?.fullName?.split(' ').map(n => n[0]).join('') || 'U',
+        paid: balance.totalPaidMinor || 0,
+        share: balance.totalShareMinor || 0,
+        balance: balance.balanceMinor || 0,
+        color: balance.balanceMinor >= 0 ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600',
+      }))
+      .sort((a, b) => b.paid - a.paid)
+      .slice(0, 10);
+  }, [balances]);
+
+  const totalSpent = categorySpending.reduce((sum, c) => sum + c.amount, 0);
+  const budget = 5000000; // TODO: Get from trip settings
+  const budgetUsed = budget > 0 ? Math.min(Math.round((totalSpent / budget) * 100), 100) : 0;
+  const totalCategories = categorySpending.length;
+
+  const COLORS = categorySpending.map(c => c.color);
+
+  if (isLoading) {
+    return <AnalyticsSkeleton />;
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-navy-900">Analytics</h1>
+            <p className="text-navy-600 mt-1">Trip spending insights and reports</p>
+          </div>
+          <button className="btn-secondary" onClick={() => window.location.reload()}>
+            Retry
+          </button>
+        </div>
+        <div className="card text-center py-16">
+          <p className="text-red-600">Failed to load analytics data. Please try again.</p>
+          <button className="btn-primary mt-4" onClick={() => window.location.reload()}>
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -111,7 +297,7 @@ export function TripAnalyticsPage() {
               </div>
             </div>
             <div className="mt-3 h-2 bg-navy-200 rounded-full overflow-hidden">
-              <div className={cn('h-full rounded-full transition-all', budgetUsed > 80 ? 'bg-red-500' : budgetUsed > 50 ? 'bg-yellow-500' : 'bg-green-500')} style={{ width: `${Math.min(budgetUsed, 100)}%` }} />
+              <div className={cn('h-full rounded-full transition-all', budgetUsed > 80 ? 'bg-red-500' : budgetUsed > 50 ? 'bg-yellow-500' : 'bg-green-500')} style={{ width: `${budgetUsed}%` }} />
             </div>
           </div>
         </div>
@@ -133,7 +319,7 @@ export function TripAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-navy-500">Categories</p>
-                <p className="text-2xl font-bold text-navy-900 mt-1">{mockCategorySpending.length}</p>
+                <p className="text-2xl font-bold text-navy-900 mt-1">{totalCategories}</p>
               </div>
               <div className="p-3 rounded-lg bg-purple-100">
                 <PieChart className="h-6 w-6 text-purple-600" aria-hidden="true" />
@@ -156,17 +342,17 @@ export function TripAnalyticsPage() {
           </div>
           <div className="card-body h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={mockCategorySpending} layout="vertical">
+              <BarChart data={categorySpending} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} vertical={true} stroke="#e2e8f0" />
                 <XAxis type="number" tickFormatter={v => formatCurrency(v, 'INR')} stroke="#64748b" fontSize={12} />
-                <YAxis dataKey="category" type="category" width={160} stroke="#64748b" fontSize={12} />
+                <YAxis dataKey="category" type="category" width={200} stroke="#64748b" fontSize={12} />
                 <Tooltip
                   formatter={(value: number) => [formatCurrency(value, 'INR'), 'Amount']}
                   contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '8px', color: '#f8fafc' }}
                 />
                 <Legend />
                 <Bar dataKey="amount" name="Amount" radius={[0, 4, 4, 0]}>
-                  {mockCategorySpending.map((_, index) => (
+                  {categorySpending.map((_, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index]} />
                   ))}
                 </Bar>
@@ -184,18 +370,18 @@ export function TripAnalyticsPage() {
             <ResponsiveContainer width="100%" height="100%">
               <RechartsPieChart>
                 <Pie
-                  data={mockFamilySpending}
+                  data={familySpending}
                   cx="50%"
                   cy="50%"
                   innerRadius={60}
                   outerRadius={100}
                   dataKey="amount"
                   nameKey="family"
-                  label={({ family, percentage }) => `${family} ${(percentage * 100).toFixed(0)}%`}
+                  label={({ family, percentage }) => `${family} ${percentage}%`}
                   labelLine={false}
                 >
-                  {mockFamilySpending.map((_, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index]} />
+                  {familySpending.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={familySpending[index]?.color || '#6B7280'} />
                   ))}
                 </Pie>
                 <Tooltip
@@ -218,7 +404,7 @@ export function TripAnalyticsPage() {
           </div>
           <div className="card-body h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={mockDailySpending}>
+              <BarChart data={dailySpending}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="date" tickFormatter={d => formatDate(d, { month: 'short', day: 'numeric' })} stroke="#64748b" fontSize={12} />
                 <YAxis tickFormatter={v => formatCurrency(v, 'INR')} stroke="#64748b" fontSize={12} />
@@ -239,13 +425,8 @@ export function TripAnalyticsPage() {
           </div>
           <div className="card-body">
             <div className="space-y-4">
-              {[
-                { name: 'John Doe', avatar: 'JD', paid: 4500000, share: 2000000, balance: 2500000, color: 'bg-purple-100 text-purple-600' },
-                { name: 'Jane Smith', avatar: 'JS', paid: 2800000, share: 2000000, balance: 800000, color: 'bg-blue-100 text-blue-600' },
-                { name: 'Mike Wilson', avatar: 'MW', paid: 150000, share: 2000000, balance: -1850000, color: 'bg-red-100 text-red-600' },
-                { name: 'Sarah Johnson', avatar: 'SJ', paid: 120000, share: 2000000, balance: -1880000, color: 'bg-orange-100 text-orange-600' },
-              ].map((person, index) => (
-                <div key={index} className="flex items-center gap-4">
+              {topSpenders.map((person, index) => (
+                <div key={person.name || index} className="flex items-center gap-4">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: person.color.replace('text-', 'bg-').replace('600', '100') }}>
                     <span className="font-medium" style={{ color: person.color.replace('bg-', 'text-').replace('100', '600') }}>{person.avatar}</span>
                   </div>
@@ -261,6 +442,9 @@ export function TripAnalyticsPage() {
                   </div>
                 </div>
               ))}
+              {topSpenders.length === 0 && (
+                <p className="text-center text-navy-500 py-8">No spending data available yet</p>
+              )}
             </div>
           </div>
         </div>
@@ -283,7 +467,7 @@ export function TripAnalyticsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-navy-200">
-                {mockCategorySpending.map((cat) => (
+                {categorySpending.map((cat) => (
                   <tr key={cat.category} className="hover:bg-navy-50">
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-3">
@@ -295,9 +479,16 @@ export function TripAnalyticsPage() {
                     </td>
                     <td className="px-4 py-4 text-right font-medium text-navy-900">{formatCurrency(cat.amount, 'INR')}</td>
                     <td className="px-4 py-4 text-right text-navy-600">{cat.percentage}%</td>
-                    <td className="px-4 py-4 text-navy-500">{Math.ceil(cat.amount / 500000)} expenses</td>
+                    <td className="px-4 py-4 text-navy-500">{cat.count} expenses</td>
                   </tr>
                 ))}
+                {categorySpending.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-8 text-center text-navy-500">
+                      No expense data available yet
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

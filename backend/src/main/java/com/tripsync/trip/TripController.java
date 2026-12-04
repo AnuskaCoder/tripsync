@@ -85,4 +85,12 @@ public class TripController {
         TripResponse response = tripService.updateTripStatus(tripId, principal.getUserId(), status);
         return ResponseEntity.ok(ApiResponse.success(response, "Trip status updated"));
     }
+
+    @GetMapping("/{tripId}/summary")
+    public ResponseEntity<ApiResponse<TripDashboardSummary>> getTripDashboard(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId) {
+        TripDashboardSummary response = tripService.getTripDashboard(tripId, principal.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
 }
