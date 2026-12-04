@@ -1,5 +1,33 @@
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 
+interface ApiEnvelope<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+  timestamp: string;
+}
+
+function isApiEnvelope<T>(data: T | ApiEnvelope<T>): data is ApiEnvelope<T> {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    'success' in data &&
+    typeof data.success === 'boolean' &&
+    'data' in data &&
+    'timestamp' in data
+  );
+}
+
+function unwrapApiEnvelope<T>(data: T | ApiEnvelope<T>): T {
+  if (!isApiEnvelope(data)) {
+    return data;
+  }
+  if (!data.success) {
+    throw new Error(data.message || 'The API request failed');
+  }
+  return data.data;
+}
+
 const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
   (window.location.hostname === 'localhost'
@@ -31,7 +59,10 @@ class ApiClient {
     );
 
     this.client.interceptors.response.use(
-      (response) => response,
+      (response) => {
+        response.data = unwrapApiEnvelope(response.data);
+        return response;
+      },
       async (error: AxiosError) => {
         const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
@@ -69,8 +100,11 @@ class ApiClient {
       throw new Error('No refresh token');
     }
 
-    const response = await axios.post(`${API_BASE_URL}/v1/auth/refresh`, { refreshToken });
-    const { accessToken, refreshToken: newRefreshToken } = response.data;
+    const response = await axios.post<ApiEnvelope<{ accessToken: string; refreshToken: string }>>(
+      `${API_BASE_URL}/v1/auth/refresh`,
+      { refreshToken }
+    );
+    const { accessToken, refreshToken: newRefreshToken } = unwrapApiEnvelope(response.data);
     localStorage.setItem('accessToken', accessToken);
     localStorage.setItem('refreshToken', newRefreshToken);
     return accessToken;
