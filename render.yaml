@@ -19,9 +19,9 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL
-        sync: false
+        value: https://tripsync-frontend.onrender.com
       - key: AI_SERVICE_URL
-        sync: false
+        value: https://tripsync-ai.onrender.com
       - key: AI_SERVICE_API_KEY
         sync: false
       - key: AI_GEMINI_API_KEY
@@ -51,7 +51,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: BACKEND_URL
-        sync: false
+        value: https://tripsync-backend.onrender.com
       - key: BACKEND_AI_API_KEY
         sync: false
       - key: REDIS_URL
@@ -67,4 +67,4 @@ services:
     autoDeploy: true
     envVars:
       - key: VITE_API_URL
-        sync: false
+        value: https://tripsync-backend.onrender.com/api
