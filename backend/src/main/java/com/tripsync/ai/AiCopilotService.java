@@ -89,8 +89,8 @@ public class AiCopilotService {
         TripPreferences preferences = preferencesRepository.findByTripId(tripId).orElse(null);
 
         String existingJson = null;
-        if (request.getBaseItineraryId() != null) {
-            TripItinerary base = itineraryRepository.findById(request.getBaseItineraryId())
+        if (request.baseItineraryId() != null) {
+            TripItinerary base = itineraryRepository.findById(request.baseItineraryId())
                     .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Base itinerary not found"));
             existingJson = base.getAiGenerated() ? base.toString() : null;
         }
@@ -99,13 +99,13 @@ public class AiCopilotService {
                 trip, participants, families, preferences, existingJson
         );
 
-        AiProvider provider = getProvider(request.getProvider());
+        AiProvider provider = getProvider(request.provider());
         ChatCompletionResponse response = provider.chatCompletion(new ChatCompletionRequest(
                 List.of(
                     new ChatMessage("system", "You are an expert travel planner. Output ONLY valid JSON.", null, null, null),
                     new ChatMessage("user", prompt, null, null, null)
                 ),
-                request.getModel(),
+                request.model(),
                 0.7,
                 4000,
                 1.0,
@@ -123,7 +123,8 @@ public class AiCopilotService {
                 .description(json.get("description").asText())
                 .isActive(true)
                 .aiGenerated(true)
-                .generatedBy(userId)
+                .generatedBy(userRepository.findById(userId)
+                        .orElseThrow(() -> new TripSyncException(ErrorCode.USER_NOT_FOUND)))
                 .build();
 
         itinerary = itineraryRepository.save(itinerary);
@@ -148,8 +149,10 @@ public class AiCopilotService {
                                 .title(actNode.get("title").asText())
                                 .description(actNode.get("description").asText())
                                 .location(actNode.has("location") ? actNode.get("location").asText() : null)
-                                .latitude(actNode.has("latitude") ? actNode.get("latitude").asDouble() : null)
-                                .longitude(actNode.has("longitude") ? actNode.get("longitude").asDouble() : null)
+                                .latitude(actNode.has("latitude")
+                                        ? java.math.BigDecimal.valueOf(actNode.get("latitude").asDouble()) : null)
+                                .longitude(actNode.has("longitude")
+                                        ? java.math.BigDecimal.valueOf(actNode.get("longitude").asDouble()) : null)
                                 .startTime(actNode.has("startTime") ? java.time.LocalTime.parse(actNode.get("startTime").asText()) : null)
                                 .endTime(actNode.has("endTime") ? java.time.LocalTime.parse(actNode.get("endTime").asText()) : null)
                                 .estimatedCostMinor(actNode.has("estimatedCostMinor") ? actNode.get("estimatedCostMinor").asLong() : null)
@@ -335,7 +338,11 @@ public class AiCopilotService {
             newHistory = newHistory.subList(newHistory.size() - 20, newHistory.size());
         }
         
-        conversation.setMessagesJson(objectMapper.writeValueAsString(newHistory));
+        try {
+            conversation.setMessagesJson(objectMapper.writeValueAsString(newHistory));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new TripSyncException(ErrorCode.AI_INVALID_RESPONSE, "Unable to serialize conversation", e);
+        }
         conversationRepository.save(conversation);
 
         return new AiChatResponse(aiResponse, conversation.getId(), conversation.getMessagesJson());

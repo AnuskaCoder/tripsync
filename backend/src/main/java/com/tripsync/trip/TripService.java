@@ -3,6 +3,7 @@ package com.tripsync.trip;
 import com.tripsync.common.TripSyncException;
 import com.tripsync.common.ErrorCode;
 import com.tripsync.common.PageResponse;
+import com.tripsync.common.TripStatus;
 import com.tripsync.user.User;
 import com.tripsync.user.UserRepository;
 import lombok.RequiredArgsConstructor;

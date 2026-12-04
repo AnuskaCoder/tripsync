@@ -7,6 +7,7 @@ import com.tripsync.family.FamilyMemberRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +28,11 @@ public class TripParticipantService {
     public PageResponse<TripParticipantResponse> getParticipants(UUID tripId, UUID userId, Pageable pageable) {
         checkTripAccess(tripId, userId);
 
-        Page<TripParticipant> participants = participantRepository.findActiveByTripId(tripId, pageable);
+        java.util.List<TripParticipant> allParticipants = participantRepository.findActiveByTripId(tripId);
+        int start = (int) Math.min(pageable.getOffset(), allParticipants.size());
+        int end = Math.min(start + pageable.getPageSize(), allParticipants.size());
+        Page<TripParticipant> participants = new PageImpl<>(
+                allParticipants.subList(start, end), pageable, allParticipants.size());
         return PageResponse.of(participants.map(TripParticipantResponse::from));
     }
 
@@ -84,8 +89,9 @@ public class TripParticipantService {
         participantRepository.save(participant);
 
         // Remove from family if member
-        Optional<Family> family = participant.getUser().getFamilies().stream()
+        Optional<Family> family = trip.getFamilies().stream()
                 .filter(f -> f.getTrip().getId().equals(tripId))
+                .filter(f -> familyMemberRepository.existsByFamilyIdAndUserId(f.getId(), participantUserId))
                 .findFirst();
         family.ifPresent(f -> {
             familyMemberRepository.findByFamilyIdAndUserId(f.getId(), participantUserId)

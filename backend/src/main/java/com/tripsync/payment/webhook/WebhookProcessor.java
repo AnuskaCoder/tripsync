@@ -1,6 +1,5 @@
 package com.tripsync.payment.webhook;
 
-import com.tripsync.payment.PaymentService;
 import com.tripsync.settlement.Payment;
 import com.tripsync.settlement.PaymentRepository;
 import com.tripsync.settlement.PaymentStatus;
@@ -19,8 +18,6 @@ public class WebhookProcessor {
 
     private final WebhookEventRepository webhookEventRepository;
     private final PaymentRepository paymentRepository;
-    private final PaymentService paymentService;
-
     @Transactional
     public WebhookEvent receiveWebhook(WebhookProvider provider, String eventType, String externalId,
                                        String payload, String signature) {

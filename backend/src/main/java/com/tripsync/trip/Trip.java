@@ -110,4 +110,10 @@ public class Trip {
     public void setTimezone(String value) { timezone = value; }
     public Long getEstimatedBudgetMinor() { return estimatedBudgetMinor; }
     public void setEstimatedBudgetMinor(Long value) { estimatedBudgetMinor = value; }
+    public Set<TripParticipant> getParticipants() { return participants; }
+    public Set<Family> getFamilies() { return families; }
+    public OffsetDateTime getCreatedAt() { return createdAt; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public OffsetDateTime getArchivedAt() { return archivedAt; }
+    public void setArchivedAt(OffsetDateTime value) { archivedAt = value; }
 }

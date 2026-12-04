@@ -26,32 +26,3 @@ public class InvitationController {
     }
 }
 
-@RestController
-@RequestMapping("/api/v1/invitations")
-@RequiredArgsConstructor
-public class PublicInvitationController {
-
-    private final InvitationService invitationService;
-
-    @GetMapping("/{token}")
-    public ResponseEntity<ApiResponse<TripInvitation>> validateInvitation(@PathVariable String token) {
-        TripInvitation invitation = invitationService.validateInvitation(token);
-        return ResponseEntity.ok(ApiResponse.success(invitation));
-    }
-
-    @PostMapping("/{token}/accept")
-    public ResponseEntity<ApiResponse<com.tripsync.auth.AuthResponse>> acceptInvitation(
-            @PathVariable String token,
-            @Valid @RequestBody InvitationAcceptRequest request) {
-        com.tripsync.user.User user = invitationService.acceptInvitation(token, request);
-        // Generate tokens for the new user
-        // This would need to be implemented in AuthService
-        return ResponseEntity.ok(ApiResponse.success(null, "Invitation accepted successfully"));
-    }
-
-    @PostMapping("/{token}/decline")
-    public ResponseEntity<ApiResponse<Void>> declineInvitation(@PathVariable String token) {
-        invitationService.declineInvitation(token);
-        return ResponseEntity.ok(ApiResponse.success(null, "Invitation declined"));
-    }
-}

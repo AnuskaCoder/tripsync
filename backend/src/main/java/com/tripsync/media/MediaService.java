@@ -10,7 +10,7 @@ import com.tripsync.trip.TripRepository;
 import com.tripsync.user.User;
 import com.tripsync.user.UserRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import lombok.Builder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,7 +35,6 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class MediaService {
     private static final Logger log = LoggerFactory.getLogger(MediaService.class);
 
@@ -434,6 +433,12 @@ public class MediaService {
         User user = userRepository.findById(userId).orElse(null);
         if (trip == null || user == null) return;
 
+        String metadataJson;
+        try {
+            metadataJson = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(metadata);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalArgumentException("Unable to serialize activity metadata", e);
+        }
         ActivityFeed feed = ActivityFeed.builder()
                 .trip(trip)
                 .user(user)
@@ -441,7 +446,7 @@ public class MediaService {
                 .message(message)
                 .referenceType(referenceType)
                 .referenceId(referenceId)
-                .metadataJson(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(metadata))
+                .metadataJson(metadataJson)
                 .build();
         activityFeedRepository.save(feed);
     }
@@ -534,6 +539,7 @@ public class MediaService {
         UUID parentCommentId
     ) {}
 
+    @Builder
     public record MediaResponse(
         UUID id,
         UUID tripId,
@@ -555,6 +561,7 @@ public class MediaService {
         OffsetDateTime updatedAt
     ) {}
 
+    @Builder
     public record MediaCommentResponse(
         UUID id,
         UUID mediaId,
@@ -572,6 +579,7 @@ public class MediaService {
         Integer likesCount
     ) {}
 
+    @Builder
     public record ActivityFeedResponse(
         UUID id,
         UUID tripId,

@@ -3,6 +3,8 @@ package com.tripsync.settlement;
 import com.tripsync.common.TripSyncException;
 import com.tripsync.common.ErrorCode;
 import com.tripsync.common.PageResponse;
+import com.tripsync.common.audit.SettlementAuditLog;
+import com.tripsync.common.audit.SettlementAuditLogRepository;
 import com.tripsync.expense.Expense;
 import com.tripsync.expense.ExpenseRepository;
 import com.tripsync.family.Family;
@@ -16,6 +18,7 @@ import com.tripsync.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +61,7 @@ public class SettlementService {
                 .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
         checkTripAccess(trip, userId);
 
-        Page<Settlement> settlements = settlementRepository.findByTripId(tripId, pageable);
+        Page<Settlement> settlements = toPage(settlementRepository.findByTripId(tripId), pageable);
         return PageResponse.of(settlements.map(this::toSettlementResponse));
     }
 
@@ -67,7 +70,7 @@ public class SettlementService {
                 .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
         checkTripAccess(trip, userId);
 
-        Page<Payment> payments = paymentRepository.findByTripId(tripId, pageable);
+        Page<Payment> payments = toPage(paymentRepository.findByTripId(tripId), pageable);
         return PageResponse.of(payments.map(this::toPaymentResponse));
     }
 
@@ -247,7 +250,7 @@ public class SettlementService {
             throw new TripSyncException(ErrorCode.ALREADY_SETTLED, "Payment already verified");
         }
 
-        if (request.isApproved()) {
+        if (request.getApproved()) {
             String oldStatus = payment.getStatus().name();
             payment.setStatus(PaymentStatus.CONFIRMED);
             payment.setVerifiedAt(OffsetDateTime.now());
@@ -263,7 +266,7 @@ public class SettlementService {
         }
 
         payment = paymentRepository.save(payment);
-        log.info("Payment {}: {} by user {}", paymentId, request.isApproved() ? "verified" : "rejected", userId);
+        log.info("Payment {}: {} by user {}", paymentId, request.getApproved() ? "verified" : "rejected", userId);
         return toPaymentResponse(payment);
     }
 
@@ -355,5 +358,11 @@ public class SettlementService {
                 .newValue(newValue)
                 .build();
         auditLogRepository.save(log);
+    }
+
+    private <T> Page<T> toPage(List<T> items, Pageable pageable) {
+        int start = (int) Math.min(pageable.getOffset(), items.size());
+        int end = Math.min(start + pageable.getPageSize(), items.size());
+        return new PageImpl<>(items.subList(start, end), pageable, items.size());
     }
 }

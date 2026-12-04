@@ -1,6 +1,7 @@
 package com.tripsync.trip;
 
 import com.tripsync.user.User;
+import com.tripsync.family.Family;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;

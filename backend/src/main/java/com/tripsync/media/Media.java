@@ -3,7 +3,6 @@ package com.tripsync.media;
 import com.tripsync.trip.Trip;
 import com.tripsync.user.User;
 import jakarta.persistence.*;
-import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -19,9 +18,6 @@ import java.util.UUID;
         @Index(name = "idx_media_created_at", columnList = "created_at"),
         @Index(name = "idx_media_file_type", columnList = "file_type")
 })
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class Media {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -60,11 +56,9 @@ public class Media {
     private Double longitude;
 
     @Column(name = "likes_count", nullable = false)
-    @Builder.Default
     private Integer likesCount = 0;
 
     @Column(name = "comments_count", nullable = false)
-    @Builder.Default
     private Integer commentsCount = 0;
 
     @CreationTimestamp

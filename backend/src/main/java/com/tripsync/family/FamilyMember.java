@@ -15,7 +15,6 @@ import java.util.UUID;
 }, uniqueConstraints = @UniqueConstraint(name = "uk_family_user", columnNames = {"family_id", "user_id"}))
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 public class FamilyMember {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -33,7 +32,6 @@ public class FamilyMember {
     private String relation;
 
     @Column(name = "is_adult", nullable = false)
-    @Builder.Default
     private boolean isAdult = true;
 
     @CreationTimestamp

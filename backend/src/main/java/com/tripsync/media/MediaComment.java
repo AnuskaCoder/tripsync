@@ -2,7 +2,6 @@ package com.tripsync.media;
 
 import com.tripsync.user.User;
 import jakarta.persistence.*;
-import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -15,9 +14,6 @@ import java.util.UUID;
         @Index(name = "idx_media_comments_user_id", columnList = "user_id"),
         @Index(name = "idx_media_comments_created_at", columnList = "created_at")
 })
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class MediaComment {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

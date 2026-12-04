@@ -19,7 +19,6 @@ import java.util.UUID;
 })
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 public class Family {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -37,7 +36,6 @@ public class Family {
     private User representative;
 
     @OneToMany(mappedBy = "family", cascade = CascadeType.ALL, orphanRemoval = true)
-    @Builder.Default
     private Set<FamilyMember> members = new HashSet<>();
 
     @CreationTimestamp

@@ -1,5 +1,6 @@
 package com.tripsync.trip;
 
+import com.tripsync.user.User;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -7,6 +8,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "trip_itineraries", indexes = {
@@ -46,6 +49,10 @@ public class TripItinerary {
     @JoinColumn(name = "generated_by")
     private User generatedBy;
 
+    @OneToMany(mappedBy = "itinerary", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<ItineraryDay> days = new ArrayList<>();
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -67,6 +74,7 @@ public class TripItinerary {
     public boolean isActive() { return isActive; }
     public void setActive(boolean value) { isActive = value; }
     public boolean isAiGenerated() { return aiGenerated; }
+    public boolean getAiGenerated() { return aiGenerated; }
     public void setAiGenerated(boolean value) { aiGenerated = value; }
     public User getGeneratedBy() { return generatedBy; }
     public void setGeneratedBy(User value) { generatedBy = value; }
@@ -74,4 +82,5 @@ public class TripItinerary {
     public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
+    public List<ItineraryDay> getDays() { return days; }
 }

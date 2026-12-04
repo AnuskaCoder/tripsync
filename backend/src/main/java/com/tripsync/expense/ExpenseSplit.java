@@ -18,7 +18,6 @@ import java.util.UUID;
 })
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 public class ExpenseSplit {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -43,7 +42,6 @@ public class ExpenseSplit {
     private BigDecimal percentage;
 
     @Column(name = "is_excluded", nullable = false)
-    @Builder.Default
     private boolean isExcluded = false;
 
     @CreationTimestamp

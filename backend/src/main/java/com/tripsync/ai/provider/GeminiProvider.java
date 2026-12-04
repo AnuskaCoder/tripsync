@@ -192,7 +192,7 @@ public class GeminiProvider implements AiProvider {
                     Map<String, Object> fn = (Map<String, Object>) p.get("functionCall");
                     return new FunctionCall(
                         (String) fn.get("name"),
-                        objectMapper.writeValueAsString(fn.get("args"))
+                        serializeJson(fn.get("args"))
                     );
                 })
                 .toList();
@@ -231,5 +231,13 @@ public class GeminiProvider implements AiProvider {
         Usage usage = new Usage(0, 0, 0);
         
         return new EmbeddingResponse(List.of(data), usage);
+    }
+
+    private String serializeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalArgumentException("Unable to serialize function arguments", e);
+        }
     }
 }

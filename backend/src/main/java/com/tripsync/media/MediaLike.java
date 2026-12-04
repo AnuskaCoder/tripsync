@@ -2,7 +2,6 @@ package com.tripsync.media;
 
 import com.tripsync.user.User;
 import jakarta.persistence.*;
-import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.OffsetDateTime;
@@ -13,9 +12,6 @@ import java.util.UUID;
         @Index(name = "idx_media_likes_media_id", columnList = "media_id"),
         @Index(name = "idx_media_likes_user_id", columnList = "user_id")
 }, uniqueConstraints = @UniqueConstraint(name = "uk_media_user_like", columnNames = {"media_id", "user_id"}))
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class MediaLike {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

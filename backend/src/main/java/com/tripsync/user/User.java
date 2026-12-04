@@ -43,19 +43,15 @@ public class User {
     private String upiId;
 
     @Column(length = 10)
-    @Builder.Default
     private String locale = "en";
 
     @Column(length = 50)
-    @Builder.Default
     private String timezone = "UTC";
 
     @Column(name = "is_active", nullable = false)
-    @Builder.Default
     private boolean isActive = true;
 
     @Column(name = "email_verified", nullable = false)
-    @Builder.Default
     private boolean emailVerified = false;
 
     @Column(name = "last_login_at")
@@ -65,7 +61,6 @@ public class User {
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "role")
     @Enumerated(EnumType.STRING)
-    @Builder.Default
     private Set<UserRole> roles = new HashSet<>();
 
     @CreatedBy

@@ -99,7 +99,7 @@ public class SettlementController {
             @Valid @RequestBody PaymentVerifyRequest request
     ) {
         PaymentResponse response = settlementService.verifyPayment(tripId, paymentId, principal.getUserId(), request);
-        return ResponseEntity.ok(ApiResponse.success(response, request.isApproved() ? "Payment verified" : "Payment rejected"));
+        return ResponseEntity.ok(ApiResponse.success(response, request.getApproved() ? "Payment verified" : "Payment rejected"));
     }
 
     @PostMapping("/upi-intent")

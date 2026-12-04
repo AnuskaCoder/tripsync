@@ -9,6 +9,9 @@ import com.tripsync.trip.TripItinerary;
 import com.tripsync.trip.ItineraryDay;
 import com.tripsync.trip.ItineraryActivity;
 import com.tripsync.user.User;
+import com.tripsync.ai.TripPreferences;
+import com.tripsync.ai.AiRecommendation;
+import com.tripsync.ai.RecommendationStatus;
 
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;

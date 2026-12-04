@@ -5,6 +5,10 @@ import com.tripsync.common.ErrorCode;
 import com.tripsync.user.User;
 import com.tripsync.user.UserRepository;
 import com.tripsync.auth.AuthService;
+import com.tripsync.family.Family;
+import com.tripsync.family.FamilyService;
+import com.tripsync.family.FamilyRepository;
+import com.tripsync.family.FamilyMemberAddRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,6 +29,7 @@ public class InvitationService {
     private final UserRepository userRepository;
     private final AuthService authService;
     private final FamilyService familyService;
+    private final FamilyRepository familyRepository;
 
     @Transactional
     public TripInvitation createInvitation(UUID tripId, UUID invitedById, InvitationCreateRequest request) {
@@ -50,7 +55,11 @@ public class InvitationService {
 
         Family family = null;
         if (request.getFamilyId() != null) {
-            family = familyService.getFamily(request.getFamilyId());
+            if (!familyService.getFamily(request.getFamilyId(), invitedById).getTripId().equals(tripId)) {
+                throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED, "Family not in this trip");
+            }
+            family = familyRepository.findById(request.getFamilyId())
+                    .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
             if (!family.getTrip().getId().equals(tripId)) {
                 throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED, "Family not in this trip");
             }
@@ -124,7 +133,12 @@ public class InvitationService {
 
         // Add to family if specified
         if (invitation.getFamily() != null) {
-            familyService.addMember(invitation.getFamily().getId(), user.getId(), "Member", true);
+            familyService.addMember(invitation.getFamily().getId(), user.getId(),
+                    FamilyMemberAddRequest.builder()
+                            .userId(user.getId())
+                            .relation("Member")
+                            .isAdult(true)
+                            .build());
         }
 
         // Update invitation status

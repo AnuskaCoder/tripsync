@@ -17,12 +17,6 @@ public class AuthResponse {
     private String accessToken;
     private String refreshToken;
 
-    public AuthResponse(UserInfo user, String accessToken, String refreshToken) {
-        this.user = user;
-        this.accessToken = accessToken;
-        this.refreshToken = refreshToken;
-    }
-
     @Data
     @Builder
     @NoArgsConstructor
@@ -36,18 +30,6 @@ public class AuthResponse {
         private String upiId;
         private String locale;
         private String timezone;
-
-        public UserInfo(UUID id, String email, String fullName, String avatarUrl,
-                        String phone, String upiId, String locale, String timezone) {
-            this.id = id;
-            this.email = email;
-            this.fullName = fullName;
-            this.avatarUrl = avatarUrl;
-            this.phone = phone;
-            this.upiId = upiId;
-            this.locale = locale;
-            this.timezone = timezone;
-        }
 
         public static UserInfo from(User user) {
             return new UserInfo(user.getId(), user.getEmail(), user.getFullName(), user.getAvatarUrl(),

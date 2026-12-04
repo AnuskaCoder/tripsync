@@ -169,7 +169,7 @@ public class AnthropicProvider implements AiProvider {
                 .filter(c -> "tool_use".equals(c.get("type")))
                 .map(c -> new FunctionCall(
                     (String) c.get("name"),
-                    objectMapper.writeValueAsString(c.get("input"))
+                    serializeJson(c.get("input"))
                 ))
                 .toList();
 
@@ -191,5 +191,13 @@ public class AnthropicProvider implements AiProvider {
         );
 
         return new ChatCompletionResponse(id, model, List.of(choice), parsedUsage, null);
+    }
+
+    private String serializeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalArgumentException("Unable to serialize function input", e);
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.tripsync.family;
 
+import com.tripsync.auth.IntegrationTestBase;
 import com.tripsync.common.TripSyncException;
 import com.tripsync.common.ErrorCode;
 import com.tripsync.trip.Trip;

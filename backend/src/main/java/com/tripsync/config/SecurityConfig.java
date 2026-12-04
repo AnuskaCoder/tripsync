@@ -1,6 +1,6 @@
 package com.tripsync.config;
 
-import com.tripsync.auth.JwtAuthenticationFilter;
+import com.tripsync.config.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

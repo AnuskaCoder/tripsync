@@ -8,6 +8,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "itinerary_days", indexes = {
@@ -34,6 +36,10 @@ public class ItineraryDay {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
+    @OneToMany(mappedBy = "day", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<ItineraryActivity> activities = new ArrayList<>();
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -56,4 +62,5 @@ public class ItineraryDay {
     public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(OffsetDateTime value) { updatedAt = value; }
+    public List<ItineraryActivity> getActivities() { return activities; }
 }

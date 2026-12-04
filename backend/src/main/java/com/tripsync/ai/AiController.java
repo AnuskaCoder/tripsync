@@ -3,6 +3,12 @@ package com.tripsync.ai;
 import com.tripsync.auth.UserPrincipal;
 import com.tripsync.common.ApiResponse;
 import com.tripsync.common.PageResponse;
+import com.tripsync.common.TripSyncException;
+import com.tripsync.common.ErrorCode;
+import com.tripsync.ai.RecommendationStatus;
+import com.tripsync.trip.Trip;
+import com.tripsync.trip.TripItinerary;
+import com.tripsync.trip.TripItineraryRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -69,11 +75,11 @@ public class AiController {
         
         // Deactivate current active
         itineraryRepository.findActiveByTripId(tripId).ifPresent(active -> {
-            active.setIsActive(false);
+            active.setActive(false);
             itineraryRepository.save(active);
         });
         
-        itinerary.setIsActive(true);
+        itinerary.setActive(true);
         itineraryRepository.save(itinerary);
         
         return ResponseEntity.ok(ApiResponse.success(itinerary, "Itinerary activated"));
@@ -90,7 +96,7 @@ public class AiController {
             @Valid @RequestBody CategorizeRequest request
     ) {
         String category = aiCopilotService.categorizeExpense(
-                request.getTitle(), request.getDescription(), request.getAmountMinor(), request.getCurrency()
+                request.title(), request.description(), request.amountMinor(), request.currency()
         );
         return ResponseEntity.ok(ApiResponse.success(new CategorizeResponse(category)));
     }
@@ -154,7 +160,8 @@ public class AiController {
             @Valid @RequestBody ChatRequest request
     ) {
         AiCopilotService.AiChatResponse response = aiCopilotService.chat(
-                tripId, principal.getUserId(), request.getMessage(), request.getConversationId()
+                tripId, principal.getUserId(), request.message(),
+                request.conversationId() == null ? null : request.conversationId().toString()
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -195,7 +202,7 @@ public class AiController {
                     return TripPreferences.builder().trip(trip).preferencesJson("{}").build();
                 });
         
-        prefs.setPreferencesJson(request.getPreferencesJson());
+        prefs.setPreferencesJson(request.preferencesJson());
         preferencesRepository.save(prefs);
         
         return ResponseEntity.ok(ApiResponse.success(prefs, "Preferences updated"));
