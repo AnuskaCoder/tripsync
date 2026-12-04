@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { cn } from '@/utils/cn';
 import { tripApi } from '@/services/tripApi';
-import type { TripSummary } from '@/types';
+import type { Trip } from '@/types';
 
 interface TripLayoutProps {
   tripTitle?: string;
@@ -14,7 +14,7 @@ export function TripLayout({ tripTitle }: TripLayoutProps) {
   const location = useLocation();
   const { tripId } = useParams<{ tripId: string }>();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [trip, setTrip] = useState<TripSummary | null>(null);
+  const [trip, setTrip] = useState<Trip | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {

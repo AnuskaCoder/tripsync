@@ -29,7 +29,7 @@ const categories = [
   { name: 'Other', icon: AlertTriangle },
 ];
 
-const getCategoryIcon = (categoryName: string) => {
+const getCategoryIcon = (categoryName?: string) => {
   const cat = categories.find(c => c.name === categoryName);
   return cat ? cat.icon : AlertTriangle;
 };
@@ -127,8 +127,10 @@ export function TripExpensesPage() {
     .filter((expense) => {
       const matchesSearch = expense.title.toLowerCase().includes(search.toLowerCase()) ||
         expense.categoryName?.toLowerCase().includes(search.toLowerCase()) ||
-        expense.paidByName?.toLowerCase().includes(search.toLowerCase());
-      const matchesCategory = categoryFilter === 'ALL' || expense.categoryName === categoryFilter;
+        expense.category?.name?.toLowerCase().includes(search.toLowerCase()) ||
+        expense.paidByName?.toLowerCase().includes(search.toLowerCase()) ||
+        expense.paidByUser?.fullName.toLowerCase().includes(search.toLowerCase());
+      const matchesCategory = categoryFilter === 'ALL' || (expense.categoryName || expense.category?.name) === categoryFilter;
       return matchesSearch && matchesCategory;
     })
     .sort((a, b) => {
@@ -296,7 +298,8 @@ export function TripExpensesPage() {
                 </thead>
                 <tbody className="divide-y divide-navy-200">
                   {filteredExpenses.map((expense) => {
-                    const CategoryIcon = getCategoryIcon(expense.categoryName);
+                    const categoryName = expense.categoryName || expense.category?.name || 'Other';
+                    const CategoryIcon = getCategoryIcon(categoryName);
                     return (
                       <tr key={expense.id} className="hover:bg-navy-50">
                         <td className="px-4 py-4 text-sm text-navy-600 whitespace-nowrap">{formatDate(expense.expenseDate)}</td>
@@ -318,10 +321,10 @@ export function TripExpensesPage() {
                       </td>
                       <td className="px-4 py-4 text-sm">
                         <span className={cn('px-2 py-0.5 rounded text-xs font-medium', 'bg-navy-100 text-navy-700')}>
-                          {expense.categoryName}
+                          {expense.categoryName || expense.category?.name || 'Other'}
                         </span>
                       </td>
-                      <td className="px-4 py-4 text-sm text-navy-600">{expense.paidByName}</td>
+                      <td className="px-4 py-4 text-sm text-navy-600">{expense.paidByName || expense.paidByUser?.fullName || '-'}</td>
                       <td className="px-4 py-4 text-sm text-navy-500">{splitMethodLabels[expense.splitMethod] || expense.splitMethod}</td>
                       <td className="px-4 py-4 text-right font-medium text-navy-900">{formatCurrency(expense.amountMinor, expense.currency)}</td>
                       <td className="px-4 py-4 text-right">

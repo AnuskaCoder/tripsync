@@ -53,6 +53,9 @@ export interface LoginRequest {
   password: string;
 }
 
+export type RegisterData = RegisterRequest;
+export type LoginData = LoginRequest;
+
 export interface AuthResponse {
   user: User;
   accessToken: string;
@@ -158,6 +161,7 @@ export interface TripSummary {
   endDate: ISODate;
   currency: CurrencyCode;
   estimatedBudgetMinor?: number;
+  description?: string;
   status: TripStatus;
   coverImageUrl?: string;
   participantCount: number;
@@ -172,7 +176,8 @@ export interface TripDashboardSummary {
   budgetUsedPercentage?: number;
   participantCount: number;
   familyCount: number;
-  upcomingActivities: number;
+  upcomingActivities: ItineraryActivity[];
+  expenseCount?: number;
   recentExpenses: Expense[];
   balances: ParticipantBalance[];
 }
@@ -190,11 +195,14 @@ export interface TripParticipant {
   joinedAt: ISODateTime;
   leftAt?: ISODateTime;
   isActive: boolean;
+  familyName?: string;
 }
 
 export interface ParticipantRoleUpdate {
   role: ParticipantRole;
 }
+
+export type ParticipantRoleUpdateRequest = ParticipantRoleUpdate;
 
 export interface ParticipantInviteRequest {
   email: string;
@@ -272,6 +280,12 @@ export interface InvitationAcceptRequest {
   password: string;
 }
 
+export interface InvitationCreateRequest {
+  email: string;
+  role?: ParticipantRole;
+  familyId?: UUID;
+}
+
 // ============================================
 // EXPENSE TYPES
 // ============================================
@@ -321,6 +335,8 @@ export interface Expense {
   updatedAt: ISODateTime;
   deletedAt?: ISODateTime;
   splits?: ExpenseSplit[];
+  categoryName?: string;
+  paidByName?: string;
 }
 
 export interface ExpenseCreateRequest {
@@ -430,6 +446,10 @@ export interface Payment {
   verifiedBy?: UUID;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
+  senderName?: string;
+  receiverName?: string;
+  referenceId?: string;
+  upiTransactionId?: string;
 }
 
 export interface PaymentCreateRequest {
@@ -439,6 +459,8 @@ export interface PaymentCreateRequest {
   currency?: CurrencyCode;
   method?: PaymentMethod;
   reference?: string;
+  referenceId?: string;
+  idempotencyKey?: string;
 }
 
 export interface UpiIntentRequest {
@@ -454,6 +476,51 @@ export interface UpiIntentRequest {
 export interface UpiIntentResponse {
   upiUrl: string;
   qrCodeDataUrl?: string;
+  qrCodeData?: string;
+}
+
+export interface SettlementEngineResult {
+  suggestions: SettlementSuggestion[];
+  totalTransfers: number;
+  totalAmountMinor: number;
+  balances?: ParticipantBalance[];
+}
+
+export interface Settlement {
+  id: UUID;
+  tripId: UUID;
+  fromUserId: UUID;
+  toUserId: UUID;
+  amountMinor: number;
+  status: 'PENDING' | 'COMPLETED' | 'CONFIRMED' | 'CANCELLED';
+  fromUserName?: string;
+  toUserName?: string;
+  paymentMethod?: PaymentMethod;
+  referenceId?: string;
+  createdAt: ISODateTime;
+  updatedAt: ISODateTime;
+}
+
+export interface SettlementCreateRequest {
+  fromUserId: UUID;
+  toUserId: UUID;
+  amountMinor: number;
+  paymentMethod?: PaymentMethod;
+  referenceId?: string;
+  notes?: string;
+}
+
+export interface SettlementConfirmRequest {
+  settlementId?: UUID;
+  paymentMethod?: PaymentMethod;
+  referenceId?: string;
+}
+
+export interface PaymentVerifyRequest {
+  transactionId?: string;
+  reference?: string;
+  approved?: boolean;
+  rejectionReason?: string;
 }
 
 // ============================================
@@ -691,7 +758,7 @@ export interface AiConversation {
   id: UUID;
   tripId: UUID;
   userId: UUID;
-  messagesJson: AiMessage[];
+  messagesJson: AiMessage[] | string;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }

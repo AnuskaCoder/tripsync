@@ -179,7 +179,7 @@ export function TripAICopilotPage() {
 
   const handleQuickAction = (label: string) => {
     setInput(label);
-    handleSubmit(new Event('submit') as React.FormEvent);
+    chatMutation.mutate({ message: label, conversationId: activeConversationId || undefined });
   };
 
   const handleNewConversation = () => {
@@ -189,13 +189,16 @@ export function TripAICopilotPage() {
 
   const handleLoadConversation = (conversation: AiConversation) => {
     try {
-      const history = JSON.parse(conversation.messagesJson) as AiMessage[];
-      setMessages(history.map((msg, idx) => ({
+      const history: AiMessage[] = typeof conversation.messagesJson === 'string'
+        ? JSON.parse(conversation.messagesJson) as AiMessage[]
+        : conversation.messagesJson;
+      const loadedMessages = history.map((msg, idx): Message => ({
         id: `${conversation.id}-${idx}`,
         role: msg.role,
         content: msg.content,
         timestamp: new Date(msg.timestamp),
-      })));
+      }));
+      setMessages(loadedMessages);
       setActiveConversationId(conversation.id);
     } catch (e) {
       toast.error('Failed to load conversation');

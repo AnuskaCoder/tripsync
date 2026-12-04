@@ -491,7 +491,7 @@ export function TripSettlementsPage() {
                 <div className="text-center">
                   <p className="text-sm text-navy-600 mb-2">Scan QR code or tap to open UPI app</p>
                   <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiIntent.qrCodeData)}`}
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiIntent.qrCodeData || upiIntent.qrCodeDataUrl || upiIntent.upiUrl)}`}
                     alt="UPI QR Code"
                     className="mx-auto h-48 w-48 rounded-lg border border-navy-200 bg-white p-2"
                   />

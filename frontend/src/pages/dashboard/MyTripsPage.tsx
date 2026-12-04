@@ -47,9 +47,10 @@ export function MyTripsPage() {
     return matchesSearch && matchesStatus;
   });
 
-  const StatusBadge = ({ status }: { status: string }) => (
+  const StatusBadge = ({ status, className: extraClassName }: { status: string; className?: string }) => (
     <span className={cn(
       'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium',
+      extraClassName,
       status === 'ACTIVE' ? 'bg-green-100 text-green-700' :
       status === 'DRAFT' ? 'bg-navy-100 text-navy-700' :
       status === 'COMPLETED' ? 'bg-teal-100 text-teal-700' :

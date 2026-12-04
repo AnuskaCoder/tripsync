@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { User, AuthResponse, RegisterData, LoginData } from '@/types';
+import type { User, AuthResponse, RegisterRequest } from '@/types';
 
 export const authApi = {
   async login(email: string, password: string): Promise<AuthResponse> {
@@ -10,7 +10,7 @@ export const authApi = {
     return response.data;
   },
 
-  async register(data: RegisterData): Promise<AuthResponse> {
+  async register(data: RegisterRequest): Promise<AuthResponse> {
     const response = await api.post<AuthResponse>('/v1/auth/register', data);
     localStorage.setItem('accessToken', response.data.accessToken);
     localStorage.setItem('refreshToken', response.data.refreshToken);

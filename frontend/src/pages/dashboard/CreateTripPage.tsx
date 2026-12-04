@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { cn } from '@/utils/cn';
 import { tripApi } from '@/services/tripApi';
+import type { CurrencyCode } from '@/types';
 
 const createTripSchema = z.object({
   title: z.string().min(3, 'Title must be at least 3 characters').max(100),
@@ -73,7 +74,7 @@ export function CreateTripPage() {
         destination: data.destination,
         startDate: data.startDate,
         endDate: data.endDate,
-        currency: data.currency,
+        currency: data.currency as CurrencyCode,
         estimatedBudgetMinor: data.estimatedBudgetMinor ? Math.round(data.estimatedBudgetMinor * 100) : undefined,
         timezone: data.timezone,
       });

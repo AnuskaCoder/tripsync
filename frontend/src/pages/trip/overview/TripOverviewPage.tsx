@@ -128,7 +128,7 @@ export function TripOverviewPage() {
                 <TrendingUp className="h-6 w-6 text-green-600" aria-hidden="true" />
               </div>
             </div>
-            <p className="mt-2 text-sm text-navy-500">{trip.expenseCount} expenses recorded</p>
+            <p className="mt-2 text-sm text-navy-500">{trip.expenseCount ?? trip.recentExpenses?.length ?? 0} expenses recorded</p>
           </div>
         </div>
 
@@ -238,7 +238,7 @@ export function TripOverviewPage() {
                   </div>
                   <div>
                     <h3 className="font-medium text-navy-900">{expense.title}</h3>
-                    <p className="text-sm text-navy-500">{expense.category} • {formatDate(expense.expenseDate)}</p>
+                    <p className="text-sm text-navy-500">{expense.category?.name || 'Expense'} • {formatDate(expense.expenseDate)}</p>
                   </div>
                 </div>
                 <div className="text-right">
