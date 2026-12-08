@@ -1,0 +1,5 @@
+target/
+logs/
+apache-maven-3.9.6/
+apache-maven-3.9.6-bin.zip
+*.log
