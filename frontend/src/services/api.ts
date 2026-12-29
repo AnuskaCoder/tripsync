@@ -34,6 +34,18 @@ const API_BASE_URL =
     ? 'http://localhost:8080/api'
     : 'https://tripsync-backend.onrender.com/api');
 
+const PUBLIC_AUTH_PATHS = new Set([
+  '/v1/auth/register',
+  '/v1/auth/login',
+  '/v1/auth/refresh',
+  '/v1/auth/forgot-password',
+  '/v1/auth/reset-password',
+]);
+
+function isPublicAuthRequest(url?: string): boolean {
+  return PUBLIC_AUTH_PATHS.has((url || '').split('?')[0]);
+}
+
 class ApiClient {
   private client: AxiosInstance;
   private refreshPromise: Promise<string> | null = null;
@@ -50,7 +62,7 @@ class ApiClient {
     this.client.interceptors.request.use(
       (config: InternalAxiosRequestConfig) => {
         const accessToken = localStorage.getItem('accessToken');
-        if (accessToken && config.headers) {
+        if (accessToken && config.headers && !isPublicAuthRequest(config.url)) {
           config.headers.Authorization = `Bearer ${accessToken}`;
         }
         return config;
@@ -66,7 +78,11 @@ class ApiClient {
       async (error: AxiosError) => {
         const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        if (
+          error.response?.status === 401 &&
+          !originalRequest._retry &&
+          !isPublicAuthRequest(originalRequest.url)
+        ) {
           originalRequest._retry = true;
 
           if (!this.refreshPromise) {
