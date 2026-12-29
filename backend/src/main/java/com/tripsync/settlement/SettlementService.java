@@ -423,36 +423,34 @@ public class SettlementService {
                 .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
         checkTripAccess(trip, userId);
 
-        SettlementEngine.SettlementResult balances = getBalances(tripId, userId);
         List<Settlement> settlements = settlementRepository.findByTripId(tripId);
         List<Payment> payments = paymentRepository.findByTripId(tripId);
 
         StringBuilder sb = new StringBuilder();
-        sb.append("Section,Participant/From,To,Paid,Owed,NetBalance,Amount,Status,Date\n");
-        for (SettlementEngine.ParticipantBalance b : balances.getBalances()) {
-            String userName = b.getUser() != null ? b.getUser().getFullName() : "";
-            sb.append("BALANCE,")
-                    .append(csv(userName)).append(',')
-                    .append(',')
-                    .append(String.format("%.2f", b.getTotalPaidMinor() / 100.0)).append(',')
-                    .append(String.format("%.2f", b.getTotalShareMinor() / 100.0)).append(',')
-                    .append(String.format("%.2f", b.getBalanceMinor() / 100.0)).append(",,,\n");
-        }
+        sb.append("Date,From,To,Amount,Method,Status,Reference\n");
+
         for (Settlement s : settlements) {
-            sb.append("SETTLEMENT,")
+            String date = s.getSettledAt() != null
+                    ? s.getSettledAt().toLocalDate().toString()
+                    : (s.getCreatedAt() != null ? s.getCreatedAt().toLocalDate().toString() : "");
+            sb.append(csv(date)).append(',')
                     .append(csv(s.getFromUser() != null ? s.getFromUser().getFullName() : "")).append(',')
-                    .append(csv(s.getToUser() != null ? s.getToUser().getFullName() : "")).append(",,,,")
-                    .append(String.format("%.2f", s.getAmountMinor() / 100.0)).append(',')
-                    .append(s.getStatus()).append(',')
-                    .append(s.getSettledAt() != null ? s.getSettledAt() : s.getCreatedAt()).append('\n');
+                    .append(csv(s.getToUser() != null ? s.getToUser().getFullName() : "")).append(',')
+                    .append(s.getAmountMinor() != null ? s.getAmountMinor() : 0L).append(',')
+                    .append(csv(s.getPaymentMethod() != null ? s.getPaymentMethod().name() : "")).append(',')
+                    .append(csv(s.getStatus() != null ? s.getStatus().name() : "")).append(',')
+                    .append(csv(s.getReferenceId())).append('\n');
         }
+
         for (Payment p : payments) {
-            sb.append("PAYMENT,")
+            String date = p.getPaymentDate() != null ? p.getPaymentDate().toLocalDate().toString() : "";
+            sb.append(csv(date)).append(',')
                     .append(csv(p.getSender() != null ? p.getSender().getFullName() : "")).append(',')
-                    .append(csv(p.getReceiver() != null ? p.getReceiver().getFullName() : "")).append(",,,,")
-                    .append(String.format("%.2f", p.getAmountMinor() / 100.0)).append(',')
-                    .append(p.getStatus()).append(',')
-                    .append(p.getPaymentDate()).append('\n');
+                    .append(csv(p.getReceiver() != null ? p.getReceiver().getFullName() : "")).append(',')
+                    .append(p.getAmountMinor() != null ? p.getAmountMinor() : 0L).append(',')
+                    .append(csv(p.getMethod() != null ? p.getMethod().name() : "")).append(',')
+                    .append(csv(p.getStatus() != null ? p.getStatus().name() : "")).append(',')
+                    .append(csv(p.getReferenceId())).append('\n');
         }
         return sb.toString();
     }

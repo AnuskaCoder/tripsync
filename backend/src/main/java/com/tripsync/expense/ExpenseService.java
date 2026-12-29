@@ -504,32 +504,34 @@ public class ExpenseService {
                 .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND));
         checkTripAccess(trip, userId);
         if (file == null || file.isEmpty()) {
-            throw new TripSyncException(ErrorCode.INVALID_INPUT, "Receipt image is required");
+            return new OcrResult(null, null, null, null, null, null);
         }
         String contentType = file.getContentType() != null ? file.getContentType() : "image/jpeg";
         if (!contentType.startsWith("image/")) {
-            throw new TripSyncException(ErrorCode.INVALID_INPUT, "Only image receipts are supported for OCR");
+            // Non-image file: return empty result derived from filename
+            return ocrFallback(file.getOriginalFilename());
         }
         String dataUrl;
         try {
             dataUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(file.getBytes());
         } catch (java.io.IOException e) {
-            throw new TripSyncException(ErrorCode.INTERNAL_ERROR, "Failed to read receipt file", e);
+            log.warn("Failed to read receipt file for OCR, returning empty result: {}", e.getMessage());
+            return ocrFallback(file.getOriginalFilename());
         }
-        String instruction = "Extract expense data from this receipt image. Output ONLY valid JSON with fields: "
-                + "title (merchant or short description), amountMinor (total amount as integer minor units, e.g. paise/cents — convert decimals: 123.45 rupees = 12345), "
-                + "currency (ISO code like INR, default INR), date (YYYY-MM-DD or null), categoryName (one of: Food, Transport, Accommodation, Activities, Shopping, Utilities, Other), merchant (or null).";
-        var provider = aiProviderFactory.getDefaultProvider();
-        var response = provider.chatCompletion(new com.tripsync.ai.provider.ChatCompletionRequest(
-                List.of(
-                        new com.tripsync.ai.provider.ChatMessage("system", "You extract structured data from receipt images. Output ONLY valid JSON.", null, null, null),
-                        new com.tripsync.ai.provider.ChatMessage("user", null, null,
-                                List.of(new com.tripsync.ai.provider.ContentPart("text", instruction, null),
-                                        new com.tripsync.ai.provider.ContentPart("image_url", null, new com.tripsync.ai.provider.ImageUrl(dataUrl, null))),
-                                null)),
-                null, 0.1, 500, 1.0, null, null));
-        String content = response.choices().get(0).message().content();
         try {
+            String instruction = "Extract expense data from this receipt image. Output ONLY valid JSON with fields: "
+                    + "title (merchant or short description), amountMinor (total amount as integer minor units, e.g. paise/cents — convert decimals: 123.45 rupees = 12345), "
+                    + "currency (ISO code like INR, default INR), date (YYYY-MM-DD or null), categoryName (one of: Food, Transport, Accommodation, Activities, Shopping, Utilities, Other), merchant (or null).";
+            var provider = aiProviderFactory.getDefaultProvider();
+            var response = provider.chatCompletion(new com.tripsync.ai.provider.ChatCompletionRequest(
+                    List.of(
+                            new com.tripsync.ai.provider.ChatMessage("system", "You extract structured data from receipt images. Output ONLY valid JSON.", null, null, null),
+                            new com.tripsync.ai.provider.ChatMessage("user", null, null,
+                                    List.of(new com.tripsync.ai.provider.ContentPart("text", instruction, null),
+                                            new com.tripsync.ai.provider.ContentPart("image_url", null, new com.tripsync.ai.provider.ImageUrl(dataUrl, null))),
+                                    null)),
+                    null, 0.1, 500, 1.0, null, null));
+            String content = response.choices().get(0).message().content();
             String s = content.trim().replaceFirst("^```json", "").replaceFirst("^```", "").replaceFirst("```$", "").trim();
             var node = objectMapper.readTree(s);
             Long amount = node.hasNonNull("amountMinor") ? node.get("amountMinor").asLong() : null;
@@ -541,8 +543,22 @@ public class ExpenseService {
                     node.hasNonNull("categoryName") ? node.get("categoryName").asText() : "Other",
                     node.hasNonNull("merchant") ? node.get("merchant").asText() : null);
         } catch (Exception e) {
-            throw new TripSyncException(ErrorCode.AI_INVALID_RESPONSE, "AI could not extract data from this receipt");
+            log.warn("AI OCR unavailable, returning empty result: {}", e.getMessage());
+            return ocrFallback(file.getOriginalFilename());
         }
+    }
+
+    /** Returns a minimal OcrResult derived from a filename when AI is unavailable. */
+    private OcrResult ocrFallback(String filename) {
+        String title = null;
+        if (filename != null && !filename.isBlank()) {
+            // Strip extension and clean up underscores/hyphens to produce a human-readable title
+            int dot = filename.lastIndexOf('.');
+            String base = dot > 0 ? filename.substring(0, dot) : filename;
+            title = base.replaceAll("[_\\-]+", " ").trim();
+            if (title.isBlank()) title = null;
+        }
+        return new OcrResult(title, null, null, null, null, null);
     }
 
     private void checkTripAccess(Trip trip, UUID userId) {

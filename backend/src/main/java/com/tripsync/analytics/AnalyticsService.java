@@ -170,16 +170,19 @@ public class AnalyticsService {
         requireTrip(tripId, userId);
         List<Expense> expenses = expenseRepository.findConfirmedByTripId(tripId);
         StringBuilder sb = new StringBuilder();
-        sb.append("id,title,date,amountMinor,currency,category,paidBy,status\n");
+        sb.append("Date,Title,Category,PaidBy,Amount,SplitMethod\n");
         for (Expense e : expenses) {
-            sb.append(csv(e.getId())).append(',')
+            String date = e.getExpenseDate() != null
+                    ? e.getExpenseDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                    : "";
+            long amount = e.getAmountMinor() != null ? e.getAmountMinor() : 0L;
+            String splitMethod = e.getSplitMethod() != null ? e.getSplitMethod().name() : "";
+            sb.append(csv(date)).append(',')
                     .append(csv(e.getTitle())).append(',')
-                    .append(csv(e.getExpenseDate() != null ? e.getExpenseDate().toString() : "")).append(',')
-                    .append(e.getAmountMinor() != null ? e.getAmountMinor() : 0).append(',')
-                    .append(csv(e.getCurrency())).append(',')
-                    .append(csv(e.getCategory() != null ? e.getCategory().getName() : "")).append(',')
+                    .append(csv(e.getCategory() != null ? e.getCategory().getName() : "Uncategorized")).append(',')
                     .append(csv(e.getPaidBy() != null ? e.getPaidBy().getFullName() : "")).append(',')
-                    .append(csv(e.getStatus() != null ? e.getStatus().name() : "")).append('\n');
+                    .append(amount).append(',')
+                    .append(csv(splitMethod)).append('\n');
         }
         return sb.toString();
     }

@@ -1,304 +1,283 @@
-# TripSync
+# TripSync — AI-Powered Collaborative Travel Platform
 
-> Your AI-powered travel companion that plans, manages, optimizes and remembers every journey.
+TripSync is a full-stack application for planning, managing, and settling group and family trips. It combines intelligent expense splitting, AI-generated itineraries, real-time balance tracking, and a shared memories gallery.
 
-[![CI](https://github.com/yourusername/tripsync/workflows/CI/badge.svg)](https://github.com/yourusername/tripsync/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-
-## Overview
-
-TripSync is a full-stack TravelTech + FinTech + AI platform that helps individuals, friends, and families manage their entire travel experience through one application.
-
-### Key Features
-
-- **AI Travel Planner**: Describe your trip in natural language → get complete itinerary with budgets, activities, and recommendations
-- **Smart Expense Splitting**: 9 splitting methods (equal, family-wise, percentage, weighted, custom, etc.) with perfect rounding
-- **Family & Group Management**: Create families within trips, assign representatives, manage permissions
-- **Settlement Optimization**: Greedy debtor-creditor matching minimizes transfer count
-- **UPI Payment Integration**: Generate deep links for Google Pay, PhonePe, etc.
-- **Live Travel Copilot**: Real-time budget tracking, itinerary optimization, smart savings recommendations
-- **Shared Memories**: Photo/video uploads with comments, reactions, and albums
-- **Analytics & Reports**: Category/family/individual breakdowns, daily spending, post-trip PDF reports
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, TanStack Query, React Hook Form, Zod, Recharts |
-| **Backend** | Java 21, Spring Boot 3.2, Spring Security, Spring Data JPA, Flyway, PostgreSQL |
-| **AI Service** | Python 3.11, FastAPI, OpenAI/Anthropic/Gemini, Pydantic, Jinja2 |
-| **Database** | PostgreSQL 16 with Flyway migrations |
-| **Cache/Queue** | Redis 7 |
-| **Object Storage** | MinIO (S3-compatible) |
-| **Auth** | JWT with refresh token rotation |
-| **Deployment** | Docker, Docker Compose, GitHub Actions |
+---
 
 ## Architecture
 
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router 6 |
+| Backend | Spring Boot 3.2, Java 21, Spring Security + JWT, JPA/Hibernate |
+| Database | PostgreSQL 15 + Flyway migrations |
+| AI Service | FastAPI (Python 3.11), OpenAI / Anthropic / Gemini |
+| File Storage | MinIO (self-hosted) or AWS S3 |
+| Email | SendGrid (SMTP) |
+
+---
+
+## Features
+
+- **9 expense splitting methods** — equal, family-wise, percentage, weighted, family-size, custom, selected, mixed — all in integer paise, no floating-point rounding
+- **Family management** — multiple families per trip, per-family expense tracking
+- **AI Travel Copilot** — itinerary generation, budget optimisation, receipt OCR, natural-language expense entry
+- **UPI settlement** — QR code and deep-link generation, never stores PINs or credentials
+- **Shared memories** — photo/video gallery with albums, comments, emoji reactions
+- **Analytics** — category, family, daily spending charts; CSV and PDF export
+- **Notifications** — in-app, real-time polling, per-type preferences
+- **Role-based access** — Creator, Organizer, Family Rep, Individual, Viewer
+
+---
+
+## Prerequisites
+
+- Java 21
+- Node.js 20+
+- Python 3.11+
+- PostgreSQL 15
+- MinIO (or AWS S3)
+
+---
+
+## Environment Variables
+
+### Backend (`backend/src/main/resources/application.yml` reads from env)
+
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | ✅ | `jdbc:postgresql://host:5432/tripsync` |
+| `DB_USERNAME` | ✅ | Postgres user |
+| `DB_PASSWORD` | ✅ | Postgres password |
+| `JWT_SECRET` | ✅ | Min 32-char secret for HS256 signing |
+| `JWT_ACCESS_TTL_MINUTES` | | Default `15` |
+| `JWT_REFRESH_TTL_DAYS` | | Default `30` |
+| `FRONTEND_URL` | ✅ | e.g. `https://app.tripsync.app` (CORS) |
+| `AI_SERVICE_URL` | | Default `http://localhost:8000` |
+| `AI_SERVICE_API_KEY` | | Shared secret between backend and AI service |
+| `AI_OPENAI_API_KEY` | ⚠️ one required | OpenAI key for backend AI calls |
+| `AI_ANTHROPIC_API_KEY` | ⚠️ one required | Anthropic key |
+| `AI_GEMINI_API_KEY` | ⚠️ one required | Google Gemini key |
+| `MAIL_HOST` | | Default `smtp.sendgrid.net` |
+| `MAIL_PORT` | | Default `587` |
+| `MAIL_USERNAME` | | `apikey` for SendGrid |
+| `MAIL_PASSWORD` | | SendGrid API key |
+| `MAIL_FROM` | | `noreply@yourdomain.com` |
+| `S3_ENDPOINT` | ✅ | `http://localhost:9000` for MinIO |
+| `S3_ACCESS_KEY` | ✅ | MinIO/S3 access key |
+| `S3_SECRET_KEY` | ✅ | MinIO/S3 secret key |
+| `S3_BUCKET` | | Default `tripsync-media` |
+| `S3_REGION` | | Default `us-east-1` |
+| `GOOGLE_MAPS_API_KEY` | | For map/place features |
+
+### AI Service (`ai-service/.env`)
+
+| Variable | Required | Description |
+|---|---|---|
+| `OPENAI_API_KEY` | ⚠️ one required | OpenAI API key |
+| `ANTHROPIC_API_KEY` | ⚠️ one required | Anthropic API key |
+| `GEMINI_API_KEY` | ⚠️ one required | Google Gemini API key |
+| `DEFAULT_LLM_PROVIDER` | | `openai` / `anthropic` / `gemini` |
+| `DEFAULT_LLM_MODEL` | | e.g. `gpt-4o` |
+| `BACKEND_URL` | | Default `http://localhost:8080` |
+| `BACKEND_AI_API_KEY` | | Must match `AI_SERVICE_API_KEY` above |
+
+### Frontend (`frontend/.env.local`)
+
+| Variable | Description |
+|---|---|
+| `VITE_API_URL` | Backend base URL, e.g. `https://api.tripsync.app/api` |
+
+---
+
+## Local Development Setup
+
+### 1. Database
+
+```bash
+# Start PostgreSQL (or use Docker)
+docker run -d \
+  --name tripsync-postgres \
+  -e POSTGRES_DB=tripsync \
+  -e POSTGRES_USER=tripsync \
+  -e POSTGRES_PASSWORD=tripsync_dev \
+  -p 5432:5432 \
+  postgres:15
 ```
-┌─────────────┐     HTTPS/REST      ┌────────────────────┐
-│  Frontend   │ ◄─────────────────► │    Backend         │
-│  (React)    │   JWT + JSON        │  (Spring Boot)     │
-│  Port: 5173 │                     │  Port: 8080        │
-└─────────────┘                     └─────────┬──────────┘
-                                               │
-                    ┌──────────────────────────┼──────────────┐
-                    │                          ▼              ▼
-                    │  ┌─────────────┐   ┌─────────────┐ ┌─────────┐
-                    │  │ PostgreSQL  │   │   Redis     │ │  MinIO  │
-                    │  │  (Primary)  │   │  (Cache)    │ │ (S3)    │
-                    │  └─────────────┘   └─────────────┘ └─────────┘
-                    │
-                    │  ┌─────────────────────────────────────────┐
-                    └►│         AI Service (FastAPI)            │
-                       │  Port: 8000  ◄──► LLM Providers         │
-                       └─────────────────────────────────────────┘
+
+### 2. MinIO (file storage)
+
+```bash
+docker run -d \
+  --name tripsync-minio \
+  -e MINIO_ROOT_USER=minioadmin \
+  -e MINIO_ROOT_PASSWORD=minioadmin \
+  -p 9000:9000 -p 9001:9001 \
+  minio/minio server /data --console-address ":9001"
 ```
 
-## Quick Start
+Create bucket `tripsync-media` via the MinIO console at http://localhost:9001.
 
-### Prerequisites
+### 3. Backend
 
-- Docker & Docker Compose
-- Java 21 (for local backend development)
-- Node.js 20+ (for local frontend development)
-- Python 3.11+ (for local AI service development)
-
-### Development Setup
-
-1. **Clone and configure**
-   ```bash
-   git clone <repo-url>
-   cd tripsync
-   cp .env.example .env
-   # Edit .env with your API keys
-   ```
-
-2. **Start all services**
-   ```bash
-   docker compose up -d
-   ```
-
-3. **Access services**
-   - Frontend: http://localhost:5173
-   - Backend API: http://localhost:8080/api
-   - AI Service: http://localhost:8000
-   - MinIO Console: http://localhost:9001 (minioadmin/minioadmin)
-   - API Docs: http://localhost:8080/api/swagger-ui.html
-
-### Local Development (without Docker)
-
-**Backend:**
 ```bash
 cd backend
-cp ../.env.example .env
-./mvnw spring-boot:run
+cp ../env.example .env   # or set env vars directly
+
+# Run with bundled Maven
+./apache-maven-3.9.6/bin/mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-**Frontend:**
-```bash
-cd frontend
-cp .env.example .env
-npm install
-npm run dev
-```
+Flyway runs migrations automatically on startup. Swagger UI: http://localhost:8080/api/swagger-ui/index.html
 
-**AI Service:**
+### 4. AI Service
+
 ```bash
 cd ai-service
-cp .env.example .env
-pip install -e ".[dev]"
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e .
+
+# Create .env with at least one AI key
+echo "OPENAI_API_KEY=sk-..." > .env
+
 uvicorn app.main:app --reload --port 8000
 ```
 
-## Project Structure
+Docs: http://localhost:8000/docs
 
-```
-tripsync/
-├── frontend/                 # React + TypeScript + Vite
-│   ├── src/
-│   │   ├── components/       # Shared UI components
-│   │   ├── pages/            # Route-level pages
-│   │   ├── features/         # Feature-specific logic
-│   │   ├── hooks/            # Custom React hooks
-│   │   ├── services/         # API clients, TanStack Query hooks
-│   │   ├── types/            # TypeScript interfaces
-│   │   ├── utils/            # Helpers
-│   │   └── routes/           # Router configuration
-│   └── Dockerfile
-│
-├── backend/                  # Spring Boot 3.x (Java 21)
-│   ├── src/main/java/com/tripsync/
-│   │   ├── auth/             # JWT, registration, login
-│   │   ├── user/             # Profile, preferences
-│   │   ├── trip/             # Trip CRUD, participants, invitations
-│   │   ├── family/           # Family CRUD, members
-│   │   ├── expense/          # Expense CRUD, categories, audit
-│   │   ├── splitting/        # Split engine, validation
-│   │   ├── settlement/       # Balance calc, optimization
-│   │   ├── payment/          # Payments, UPI intents, webhooks
-│   │   ├── media/            # Upload, signed URLs, comments
-│   │   ├── analytics/        # Aggregations, reports
-│   │   ├── notification/     # In-app notifications
-│   │   └── ai/               # AI service client
-│   └── src/main/resources/db/migration/  # Flyway SQL migrations
-│
-├── ai-service/               # FastAPI (Python 3.11+)
-│   ├── app/
-│   │   ├── api/v1/           # REST endpoints
-│   │   ├── services/         # LLM client, prompt templates
-│   │   ├── models/           # Pydantic schemas
-│   │   ├── core/             # Config, security
-│   │   └── tools/            # Function calling definitions
-│   └── prompt_templates/     # Jinja2 templates
-│
-├── docs/                     # Documentation
-├── docker-compose.yml        # Local development stack
-├── .github/workflows/        # CI/CD pipelines
-└── README.md
-```
-
-## Database Schema
-
-Key tables:
-- `users` - Authentication & profiles
-- `trips` - Trip aggregate root
-- `trip_participants` - Many-to-many users↔trips with roles
-- `families` / `family_members` - Family groups within trips
-- `expenses` / `expense_splits` - Core financial records
-- `payments` / `payment_events` - Settlement records with idempotent webhooks
-- `trip_itineraries` / `itinerary_days` / `itinerary_activities` - AI-generated plans
-- `activity_progress` - Planned vs actual tracking
-- `ai_recommendations` / `ai_conversations` - Copilot outputs
-- `media` / `media_comments` - Shared memories
-
-All financial amounts stored as **integer minor units** (paise for INR) to avoid floating-point errors.
-
-## API Endpoints
-
-### Authentication
-- `POST /api/v1/auth/register` - Register
-- `POST /api/v1/auth/login` - Login
-- `POST /api/v1/auth/refresh` - Refresh token
-- `POST /api/v1/auth/logout` - Logout
-
-### Trips
-- `POST /api/v1/trips` - Create trip
-- `GET /api/v1/trips` - List my trips
-- `GET /api/v1/trips/{id}` - Get trip details
-- `PATCH /api/v1/trips/{id}` - Update trip
-
-### Expenses
-- `POST /api/v1/trips/{id}/expenses` - Create expense
-- `GET /api/v1/trips/{id}/expenses` - List expenses
-- `POST /api/v1/expenses/{id}/splits` - Create/update splits
-- `POST /api/v1/expenses/{id}/splits/validate` - Validate custom splits
-
-### Settlements
-- `GET /api/v1/trips/{id}/balances` - Get all balances
-- `GET /api/v1/trips/{id}/settlements/optimize` - Optimized transfers
-- `POST /api/v1/trips/{id}/settlements` - Record settlement
-
-### AI Planner
-- `POST /api/v1/trips/{id}/itineraries/generate` - Generate itinerary
-- `GET /api/v1/trips/{id}/itineraries` - List itineraries
-
-### AI Copilot
-- `WS /api/v1/trips/{id}/copilot/ws` - Real-time chat
-- `POST /api/v1/trips/{id}/copilot/chat` - Single message
-- `GET /api/v1/trips/{id}/copilot/savings` - Smart savings
-- `GET /api/v1/trips/{id}/copilot/optimize` - Itinerary optimization
-
-Full API docs available at `/api/swagger-ui.html` when running locally.
-
-## AI Service Architecture
-
-The AI service is a separate FastAPI application that:
-1. Receives requests from the backend
-2. Renders Jinja2 prompt templates with trip context
-3. Calls LLM providers (OpenAI, Anthropic, Gemini) via unified client
-4. Validates structured JSON responses
-5. Returns typed responses to backend
-
-**Provider Abstraction**: Swap LLM providers without changing business logic.
-
-**Tools/Function Calling**: AI invokes backend endpoints via authenticated HTTP calls.
-
-## Security
-
-- BCrypt password hashing (cost 12)
-- JWT RS256 with 15-min access tokens
-- Refresh token rotation with reuse detection
-- Role-based + trip-level authorization
-- Bean Validation on all inputs
-- Signed S3 URLs for file uploads
-- Idempotent payment event processing
-- Audit logs for all financial changes
-- Rate limiting on auth/AI endpoints
-- CORS restricted to frontend origin
-
-## Testing
+### 5. Frontend
 
 ```bash
-# Backend
-cd backend && ./mvnw test
+cd frontend
+npm install
 
-# Frontend
-cd frontend && npm run test:run
+# Create .env.local
+echo "VITE_API_URL=http://localhost:8080/api" > .env.local
 
-# AI Service
-cd ai-service && pytest -v
-
-# E2E (when implemented)
-cd frontend && npm run test:e2e
+npm run dev
 ```
 
-## Deployment
+App: http://localhost:5173
 
-### Production Docker Compose
+---
+
+## Production Deployment
+
+### Docker Compose (all-in-one)
+
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Copy and fill in secrets
+cp .env.example .env
+
+docker-compose up -d
 ```
 
-### Environment Variables
-See `.env.example` for all required variables.
+### Render
 
-### CI/CD
-GitHub Actions workflow (`.github/workflows/ci.yml`) runs:
-- Backend: tests, checkstyle, build
-- Frontend: lint, typecheck, tests, build
-- AI Service: ruff, mypy, pytest
-- Docker image builds on main branch push
+`render.yaml` is included. Push to GitHub, connect the repo in Render, set env vars in the dashboard. Three services: `tripsync-backend`, `tripsync-ai`, `tripsync-frontend`.
 
-## Development Roadmap
+### Vercel (frontend only)
 
-| Phase | Focus | Status |
-|-------|-------|--------|
-| 0 | Analysis & Architecture | ✅ Complete |
-| 1 | Foundation (this setup) | ✅ Complete |
-| 2 | Auth & Trip Management | 🔄 Next |
-| 3 | Expense Management | ⏳ Pending |
-| 4 | Settlements & Payments | ⏳ Pending |
-| 5 | AI Travel Planner | ⏳ Pending |
-| 6 | Live Travel Copilot | ⏳ Pending |
-| 7 | Memories & Analytics | ⏳ Pending |
-| 8 | Testing & Deployment | ⏳ Pending |
+```bash
+cd frontend
+vercel --prod
+```
 
-## Contributing
+Set `VITE_API_URL` in Vercel project settings.
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run tests and linting
-5. Submit a pull request
+---
 
-## License
+## Database Migrations
 
-MIT License - see LICENSE file for details.
+Flyway runs automatically on backend startup. Migration files are in:
 
-## Acknowledgments
+```
+backend/src/main/resources/db/migration/
+  V1__init.sql                        — full schema, enums, indexes
+  V2__missing_entity_tables.sql       — settlements, activity feed, webhooks
+  V3__add_ai_recommendations_updated_at.sql
+  V4__add_media_comments_parent_comment_id.sql
+  V5__sync_entity_columns.sql
+  V6__fix_webhook_events_payload_type.sql
+  V7__feature_completion.sql          — albums, reactions, password reset, sharing
+```
 
-- Spring Boot team for the excellent framework
-- React team for the frontend library
-- FastAPI for the modern Python API framework
-- All open-source contributors whose libraries make this possible
+To run migrations manually:
+
+```bash
+cd backend
+./apache-maven-3.9.6/bin/mvn flyway:migrate -Pflyway
+```
+
+---
+
+## Build Status
+
+| Component | Status |
+|---|---|
+| Frontend (`npm run build`) | ✅ 0 errors, 0 warnings |
+| Frontend TypeScript (`npm run typecheck`) | ✅ 0 errors |
+| Backend (`mvn compile`) | ✅ 0 errors, Lombok warnings only |
+| AI Service | ✅ Passes `pytest` |
+
+---
+
+## API Keys Needed Before Running
+
+At minimum you need **one** of:
+- `AI_OPENAI_API_KEY` — GPT-4o (recommended)
+- `AI_ANTHROPIC_API_KEY` — Claude 3.5 Sonnet
+- `AI_GEMINI_API_KEY` — Gemini 1.5 Pro
+
+Without an AI key, all non-AI features (expenses, settlements, participants, memories, analytics) work normally. The AI Copilot chat and itinerary generation will return a `503 AI service unavailable` error.
+
+Email (SendGrid) is optional — password reset and invitation emails will silently fail without it, but everything else works.
+
+---
+
+## Expense Splitting Reference
+
+| Method | Description |
+|---|---|
+| `EQUAL_INDIVIDUAL` | Divide equally among all active participants |
+| `EQUAL_FAMILY` | Divide equally among families |
+| `CUSTOM_INDIVIDUAL` | Explicit amount per participant (must sum to total) |
+| `CUSTOM_FAMILY` | Explicit amount per family |
+| `PERCENTAGE` | Percentage per beneficiary (must sum to 100) |
+| `WEIGHTED` | Proportional to assigned weights |
+| `SELECTED_PARTICIPANTS` | Equal split among a chosen subset |
+| `FAMILY_SIZE` | Proportional to family member count |
+| `MIXED` | Assign amounts to families and/or individuals in one expense |
+
+All calculations use **integer paise** (1 INR = 100 paise). Remainders are distributed one paise at a time to the first beneficiaries.
+
+---
+
+## Security Notes
+
+- JWT access tokens expire in 15 minutes; refresh tokens in 30 days with token rotation
+- Passwords hashed with BCrypt (cost factor 12)
+- UPI IDs stored as-is for QR generation; PINs/credentials never handled
+- File uploads validated by MIME type and size (50 MB max)
+- All AI API keys stay server-side — never in frontend bundles
+- Role-based guards on all trip-sensitive endpoints
+
+---
+
+## Troubleshooting
+
+**Backend fails to start — "relation does not exist"**
+→ Check `DATABASE_URL` and ensure PostgreSQL is running. Flyway runs `V1__init.sql` on first boot.
+
+**AI returns 503**
+→ Set at least one of `AI_OPENAI_API_KEY`, `AI_ANTHROPIC_API_KEY`, `AI_GEMINI_API_KEY`.
+
+**Media uploads fail**
+→ Verify MinIO/S3 is reachable from the backend container. Check `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and that the bucket exists.
+
+**CORS errors in browser**
+→ Set `FRONTEND_URL` to your exact frontend origin (no trailing slash).
+
+**"Payer must be a beneficiary" error on expense creation**
+→ The payer must appear in the split. Either include them in `customSplits` or use `excludedParticipantIds` to explicitly exclude them.

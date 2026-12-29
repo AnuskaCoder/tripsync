@@ -13,6 +13,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -36,10 +38,10 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(user, "Profile updated successfully"));
     }
 
-    @PostMapping("/me/avatar")
+    @PostMapping(value = "/me/avatar", consumes = "multipart/form-data")
     public ResponseEntity<ApiResponse<String>> uploadAvatar(
             @AuthenticationPrincipal UserPrincipal principal,
-            @RequestParam("avatar") MultipartFile file) {
+            @RequestParam("file") MultipartFile file) {
         try {
             String url = userService.uploadAvatar(principal.getUserId(), file);
             return ResponseEntity.ok(ApiResponse.success(url, "Avatar uploaded successfully"));
@@ -62,8 +64,10 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(null, "Account deactivated"));
     }
 
+    // ── Sessions ─────────────────────────────────────────────────────────────
+
     @GetMapping("/me/sessions")
-    public ResponseEntity<ApiResponse<java.util.List<UserService.SessionView>>> getSessions(
+    public ResponseEntity<ApiResponse<List<UserService.SessionView>>> getSessions(
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(ApiResponse.success(userService.getSessions(principal.getUserId())));
     }
@@ -76,25 +80,38 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.success(null, "Session revoked"));
     }
 
-    @PostMapping("/me/sessions/revoke-all")
-    public ResponseEntity<ApiResponse<Void>> revokeAllSessions(@AuthenticationPrincipal UserPrincipal principal) {
+    @DeleteMapping("/me/sessions")
+    public ResponseEntity<ApiResponse<Void>> revokeAllSessions(
+            @AuthenticationPrincipal UserPrincipal principal) {
         userService.revokeAllSessions(principal.getUserId());
         return ResponseEntity.ok(ApiResponse.success(null, "All sessions revoked"));
     }
 
+    // ── Preferences ──────────────────────────────────────────────────────────
+
     @GetMapping("/me/preferences")
-    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> getPreferences(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getPreferences(
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(ApiResponse.success(userService.getPreferences(principal.getUserId())));
     }
 
-    @PatchMapping("/me/preferences")
-    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> updatePreferences(
+    @PutMapping("/me/preferences")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> putPreferences(
             @AuthenticationPrincipal UserPrincipal principal,
-            @RequestBody java.util.Map<String, Object> updates) {
+            @RequestBody Map<String, Object> updates) {
         return ResponseEntity.ok(ApiResponse.success(
                 userService.updatePreferences(principal.getUserId(), updates), "Preferences updated"));
     }
+
+    @PatchMapping("/me/preferences")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> patchPreferences(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody Map<String, Object> updates) {
+        return ResponseEntity.ok(ApiResponse.success(
+                userService.updatePreferences(principal.getUserId(), updates), "Preferences updated"));
+    }
+
+    // ── Inner DTOs ────────────────────────────────────────────────────────────
 
     @Data
     @Builder
