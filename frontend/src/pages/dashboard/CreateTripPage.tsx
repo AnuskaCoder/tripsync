@@ -23,7 +23,8 @@ const createTripSchema = z.object({
   path: ['endDate'],
 });
 
-type CreateTripForm = z.infer<typeof createTripSchema>;
+type CreateTripFormInput = z.input<typeof createTripSchema>;
+type CreateTripForm = z.output<typeof createTripSchema>;
 
 const currencies = [
   { code: 'INR', name: 'Indian Rupee (₹)' },
@@ -49,7 +50,7 @@ export function CreateTripPage() {
     watch,
     setValue,
     formState: { errors },
-  } = useForm<CreateTripForm>({
+  } = useForm<CreateTripFormInput, unknown, CreateTripForm>({
     resolver: zodResolver(createTripSchema),
     defaultValues: {
       title: '',

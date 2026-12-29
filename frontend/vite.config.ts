@@ -1,21 +1,24 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const srcDir = fileURLToPath(new URL('./src', import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      '@components': path.resolve(__dirname, './src/components'),
-      '@pages': path.resolve(__dirname, './src/pages'),
-      '@features': path.resolve(__dirname, './src/features'),
-      '@hooks': path.resolve(__dirname, './src/hooks'),
-      '@services': path.resolve(__dirname, './src/services'),
-      '@types': path.resolve(__dirname, './src/types'),
-      '@utils': path.resolve(__dirname, './src/utils'),
-      '@routes': path.resolve(__dirname, './src/routes'),
-      '@styles': path.resolve(__dirname, './src/styles'),
+      '@': srcDir,
+      '@components': path.join(srcDir, 'components'),
+      '@pages': path.join(srcDir, 'pages'),
+      '@features': path.join(srcDir, 'features'),
+      '@hooks': path.join(srcDir, 'hooks'),
+      '@services': path.join(srcDir, 'services'),
+      '@types': path.join(srcDir, 'types'),
+      '@utils': path.join(srcDir, 'utils'),
+      '@routes': path.join(srcDir, 'routes'),
+      '@styles': path.join(srcDir, 'styles'),
     },
   },
   server: {
@@ -32,14 +35,16 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          query: ['@tanstack/react-query'],
-          forms: ['react-hook-form', '@hookform/resolvers', 'zod'],
-          charts: ['recharts'],
-          ui: ['lucide-react', '@headlessui/react'],
+        codeSplitting: {
+          groups: [
+            { name: 'vendor', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom)[\\/]/ },
+            { name: 'query', test: /node_modules[\\/]@tanstack[\\/]react-query[\\/]/ },
+            { name: 'forms', test: /node_modules[\\/](react-hook-form|@hookform[\\/]resolvers)[\\/]|node_modules[\\/]zod[\\/]/ },
+            { name: 'charts', test: /node_modules[\\/]recharts[\\/]/ },
+            { name: 'ui', test: /node_modules[\\/](lucide-react|@headlessui[\\/]react)[\\/]/ },
+          ],
         },
       },
     },

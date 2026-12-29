@@ -3,7 +3,7 @@ import {
   MapPin, DollarSign, Users, TrendingUp, Clock, AlertTriangle,
   Plus, ChevronRight, CalendarDays, Wallet, ArrowRightLeft,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { formatDate, formatCurrency, cn } from '@/utils/cn';
 import { tripApi } from '@/services/tripApi';
@@ -56,7 +56,6 @@ function BalancePill({ balance }: { balance: ParticipantBalance }) {
 
 export function TripOverviewPage() {
   const { tripId } = useParams<{ tripId: string }>();
-  const navigate   = useNavigate();
   const [trip,      setTrip]      = useState<TripDashboardSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 

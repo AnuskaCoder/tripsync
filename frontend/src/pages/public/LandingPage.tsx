@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   Sparkles, DollarSign, Users, CreditCard, BarChart2, Images,
   ArrowRight, CheckCircle, Calendar, UserPlus, ChevronDown,
-  MapPin, Shield, Zap, Star, Menu, X,
+  MapPin, Zap, Star, Menu, X,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
@@ -221,7 +221,7 @@ export function LandingPage() {
             AI-Powered Collaborative Travel
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-6 leading-tight">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-6 leading-tight">
             Every Journey.{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-400 to-teal-400">
               Every Memory.
@@ -230,7 +230,7 @@ export function LandingPage() {
             Every Expense. In Sync.
           </h1>
 
-          <p className="text-lg sm:text-xl text-navy-300 max-w-2xl mx-auto mb-10">
+          <p className="text-base sm:text-xl text-navy-300 max-w-2xl mx-auto mb-10">
             The AI-powered platform for families, friends, and groups. Plan smarter, split
             fairly, and remember every moment — together.
           </p>

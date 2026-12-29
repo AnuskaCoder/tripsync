@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   Briefcase, Plus, Calendar, Users, DollarSign, MapPin,
-  TrendingUp, ArrowRight, AlertCircle, CheckCircle,
+  TrendingUp, ArrowRight, AlertTriangle, Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatDate, formatCurrency, cn } from '@/utils/cn';
@@ -9,78 +10,71 @@ import { tripApi } from '@/services/tripApi';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { TripSummary, PageResponse } from '@/types';
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
-function getGradient(destination = '', title = ''): string {
-  const text = `${destination} ${title}`.toLowerCase();
-  if (/beach|coast|sea|goa|maldiv|bali/.test(text))
-    return 'from-cyan-400 to-teal-600';
-  if (/mountain|hill|himala|trek|snow/.test(text))
-    return 'from-green-400 to-emerald-700';
-  if (/desert|rajasthan|dubai/.test(text))
-    return 'from-amber-400 to-orange-600';
-  if (/paris|europe|rome|london/.test(text))
-    return 'from-indigo-400 to-purple-700';
-  const gradients = [
+function getTripGradient(title = '', destination = '') {
+  const t = `${title} ${destination}`.toLowerCase();
+  if (/beach|goa|bali|maldiv|hawaii|coast|sea/.test(t))   return 'from-cyan-400 to-teal-600';
+  if (/mountain|himalaya|trek|snow|hill|valley/.test(t))  return 'from-emerald-400 to-green-700';
+  if (/desert|rajasthan|dubai|egypt|sahara/.test(t))       return 'from-amber-400 to-orange-600';
+  if (/paris|europe|london|rome|italy/.test(t))            return 'from-violet-500 to-purple-700';
+  if (/japan|tokyo|kyoto|asia/.test(t))                    return 'from-rose-400 to-pink-700';
+  const opts = [
     'from-primary-500 to-primary-700',
     'from-teal-500 to-teal-700',
-    'from-purple-500 to-purple-700',
-    'from-rose-500 to-pink-700',
+    'from-indigo-500 to-indigo-700',
     'from-orange-400 to-orange-600',
+    'from-purple-500 to-purple-700',
   ];
-  const idx = (title.charCodeAt(0) || 0) % gradients.length;
-  return gradients[idx];
+  return opts[(title.charCodeAt(0) || 0) % opts.length];
 }
 
 function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, string> = {
+    ACTIVE:    'bg-green-100 text-green-700 border-green-200',
+    DRAFT:     'bg-navy-100 text-navy-600 border-navy-200',
+    COMPLETED: 'bg-teal-100 text-teal-700 border-teal-200',
+    ARCHIVED:  'bg-gray-100 text-gray-600 border-gray-200',
+    CANCELLED: 'bg-red-100 text-red-600 border-red-200',
+  };
   return (
-    <span className={cn(
-      'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
-      status === 'ACTIVE'    ? 'bg-green-100 text-green-700' :
-      status === 'DRAFT'     ? 'bg-navy-100 text-navy-700'   :
-      status === 'COMPLETED' ? 'bg-teal-100 text-teal-700'   :
-      status === 'ARCHIVED'  ? 'bg-gray-100 text-gray-700'   :
-                               'bg-yellow-100 text-yellow-700',
-    )}>
+    <span className={cn('badge border text-2xs', map[status] ?? 'bg-navy-100 text-navy-600')}>
+      {status === 'ACTIVE' && <span className="dot-green" />}
       {status}
     </span>
   );
 }
 
-function BudgetBar({ used }: { used: number }) {
+function BudgetBar({ pct }: { pct: number }) {
   return (
-    <div className="mt-2">
-      <div className="flex justify-between text-xs text-navy-500 mb-1">
+    <div className="mt-3">
+      <div className="flex justify-between text-2xs text-navy-400 mb-1">
         <span>Budget used</span>
-        <span>{used}%</span>
+        <span className="tabular font-medium">{pct}%</span>
       </div>
-      <div className="h-1.5 bg-navy-200 rounded-full overflow-hidden">
-        <div
-          className={cn(
-            'h-full rounded-full transition-all',
-            used > 80 ? 'bg-red-500' : used > 50 ? 'bg-yellow-500' : 'bg-green-500',
-          )}
-          style={{ width: `${Math.min(100, used)}%` }}
-        />
+      <div className="h-1.5 bg-navy-100 rounded-full overflow-hidden">
+        <div className={cn('h-full rounded-full transition-all duration-500',
+          pct > 90 ? 'bg-red-500' : pct > 70 ? 'bg-amber-500' : 'bg-green-500')}
+          style={{ width: `${Math.min(100, pct)}%` }} />
       </div>
     </div>
   );
 }
 
-// ─── Skeletons ───────────────────────────────────────────────────────────────
+// ── Skeletons ─────────────────────────────────────────────────────────────────
 
-function SkeletonStatCards() {
+function SkeletonCards() {
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {[1, 2, 3, 4].map((i) => (
-        <div key={i} className="card animate-pulse">
-          <div className="card-body">
+      {[0,1,2,3].map(i => (
+        <div key={i} className="card">
+          <div className="card-body space-y-3">
             <div className="flex items-center justify-between">
               <div className="space-y-2">
-                <div className="h-3 w-24 bg-navy-200 rounded" />
-                <div className="h-7 w-16 bg-navy-200 rounded" />
+                <div className="skeleton h-3 w-20" />
+                <div className="skeleton h-7 w-16" />
               </div>
-              <div className="h-12 w-12 bg-navy-200 rounded-lg" />
+              <div className="skeleton h-12 w-12 rounded-xl" />
             </div>
           </div>
         </div>
@@ -89,140 +83,110 @@ function SkeletonStatCards() {
   );
 }
 
-function SkeletonTripRows() {
+function SkeletonTrips() {
   return (
-    <div className="card divide-y divide-navy-200">
-      {[1, 2, 3].map((i) => (
-        <div key={i} className="p-4 flex items-center gap-4 animate-pulse">
-          <div className="h-14 w-14 bg-navy-200 rounded-lg flex-shrink-0" />
+    <div className="card divide-y divide-navy-100">
+      {[0,1,2].map(i => (
+        <div key={i} className="p-4 flex items-center gap-4">
+          <div className="skeleton h-14 w-14 rounded-xl flex-shrink-0" />
           <div className="flex-1 space-y-2">
-            <div className="h-4 w-48 bg-navy-200 rounded" />
-            <div className="h-3 w-32 bg-navy-200 rounded" />
+            <div className="skeleton h-4 w-48" />
+            <div className="skeleton h-3 w-32" />
+            <div className="skeleton h-1.5 w-full rounded-full" />
           </div>
-          <div className="h-5 w-16 bg-navy-200 rounded-full" />
+          <div className="skeleton h-6 w-16 rounded-full" />
         </div>
       ))}
     </div>
   );
 }
 
-// ─── Page ────────────────────────────────────────────────────────────────────
+// ── Page ──────────────────────────────────────────────────────────────────────
 
 export function DashboardPage() {
   const { user } = useAuth();
 
   const { data: tripsData, isLoading, error, refetch } = useQuery<PageResponse<TripSummary>>({
     queryKey: ['myTrips'],
-    queryFn: () => tripApi.getMyTrips({ size: 20, sortBy: 'updatedAt', sortDir: 'desc' }),
+    queryFn:  () => tripApi.getMyTrips({ size: 20, sortBy: 'updatedAt', sortDir: 'desc' }),
   });
 
   const trips = tripsData?.content ?? [];
 
-  const activeCount   = trips.filter((t) => t.status === 'ACTIVE').length;
-  const upcomingCount = trips.filter((t) => t.status === 'DRAFT').length;
+  const activeCount   = trips.filter(t => t.status === 'ACTIVE').length;
+  const upcomingCount = trips.filter(t => t.status === 'DRAFT').length;
   const totalSpent    = trips.reduce((s, t) => s + (t.totalExpensesMinor ?? 0), 0);
   const totalBudget   = trips.reduce((s, t) => s + (t.estimatedBudgetMinor ?? 0), 0);
-  const budgetUsed    = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+  const globalPct     = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
 
-  const statCards = [
-    {
-      label: 'Active Trips',
-      value: isLoading ? '—' : String(activeCount),
-      icon: Briefcase,
-      color: 'text-green-600 bg-green-100',
-      href: '/trips?status=ACTIVE',
-    },
-    {
-      label: 'Upcoming Trips',
-      value: isLoading ? '—' : String(upcomingCount),
-      icon: Calendar,
-      color: 'text-primary-600 bg-primary-100',
-      href: '/trips?status=DRAFT',
-    },
-    {
-      label: 'Total Spent',
-      value: isLoading ? '—' : formatCurrency(totalSpent, 'INR'),
-      icon: DollarSign,
-      color: 'text-teal-600 bg-teal-100',
-      href: '/analytics',
-    },
-    {
-      label: 'Total Trips',
-      value: isLoading ? '—' : String(trips.length),
-      icon: TrendingUp,
-      color: 'text-purple-600 bg-purple-100',
-      href: '/trips',
-    },
-  ];
+  const firstName = user?.fullName?.split(' ')[0] ?? 'there';
 
-  if (isLoading) {
-    return (
-      <div className="space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-navy-900">Dashboard</h1>
-            <p className="text-navy-600 mt-1">Welcome back! Here's your travel overview.</p>
-          </div>
-          <Link to="/trips/new" className="btn-primary inline-flex items-center gap-2">
-            <Plus className="h-4 w-4" aria-hidden="true" /> New Trip
-          </Link>
+  if (isLoading) return (
+    <div className="space-y-6">
+      <div className="page-header">
+        <div>
+          <div className="skeleton h-7 w-48 mb-2" />
+          <div className="skeleton h-4 w-64" />
         </div>
-        <SkeletonStatCards />
-        <SkeletonTripRows />
+        <div className="skeleton h-10 w-32 rounded-xl" />
       </div>
-    );
-  }
+      <SkeletonCards />
+      <SkeletonTrips />
+    </div>
+  );
 
-  if (error) {
-    return (
-      <div className="space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <h1 className="text-2xl font-bold text-navy-900">Dashboard</h1>
-          <Link to="/trips/new" className="btn-primary inline-flex items-center gap-2">
-            <Plus className="h-4 w-4" aria-hidden="true" /> New Trip
-          </Link>
-        </div>
-        <div className="card">
-          <div className="card-body text-center py-12">
-            <AlertCircle className="mx-auto h-10 w-10 text-red-400 mb-3" aria-hidden="true" />
-            <p className="text-red-600 font-medium mb-1">Failed to load trips</p>
-            <p className="text-navy-500 text-sm mb-4">Check your connection and try again.</p>
-            <button onClick={() => refetch()} className="btn-primary">Retry</button>
-          </div>
+  if (error) return (
+    <div className="space-y-6">
+      <div className="page-header">
+        <div><h1 className="page-title">Dashboard</h1></div>
+        <Link to="/trips/new" className="btn-primary"><Plus className="h-4 w-4" /> New Trip</Link>
+      </div>
+      <div className="card">
+        <div className="card-body text-center py-14">
+          <AlertTriangle className="mx-auto h-12 w-12 text-amber-400 mb-4" />
+          <p className="text-navy-700 font-medium mb-1">Couldn't load your trips</p>
+          <p className="text-navy-400 text-sm mb-5">Check your connection and try again.</p>
+          <button onClick={() => refetch()} className="btn-outline inline-flex items-center gap-2">
+            <RefreshCw className="h-4 w-4" /> Retry
+          </button>
         </div>
       </div>
-    );
-  }
+    </div>
+  );
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-6 animate-fade-in">
+      {/* ── Header ──────────────────────────────────────────── */}
+      <div className="page-header">
         <div>
-          <h1 className="text-2xl font-bold text-navy-900">
-            {user?.fullName ? `Welcome back, ${user.fullName.split(' ')[0]}!` : 'Dashboard'}
-          </h1>
-          <p className="text-navy-600 mt-1">Here's your travel overview.</p>
+          <h1 className="page-title">Good {getGreeting()}, {firstName} 👋</h1>
+          <p className="page-subtitle">Here's what's happening with your trips.</p>
         </div>
-        <Link to="/trips/new" className="btn-primary inline-flex items-center gap-2">
-          <Plus className="h-4 w-4" aria-hidden="true" /> New Trip
+        <Link to="/trips/new" className="btn-primary flex-shrink-0">
+          <Plus className="h-4 w-4" /> New Trip
         </Link>
       </div>
 
-      {/* Stat cards */}
+      {/* ── Stats ───────────────────────────────────────────── */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {statCards.map((card) => {
+        {[
+          { label: 'Active Trips',    value: String(activeCount),               icon: Briefcase,  color: 'bg-green-50 text-green-600',   href: '/trips?status=ACTIVE' },
+          { label: 'Upcoming',        value: String(upcomingCount),             icon: Calendar,   color: 'bg-primary-50 text-primary-600',href: '/trips?status=DRAFT'  },
+          { label: 'Total Spent',     value: formatCurrency(totalSpent, 'INR'), icon: DollarSign, color: 'bg-teal-50 text-teal-600',     href: '/analytics'          },
+          { label: 'Total Trips',     value: String(trips.length),              icon: TrendingUp, color: 'bg-purple-50 text-purple-600', href: '/trips'              },
+        ].map(card => {
           const Icon = card.icon;
           return (
-            <Link key={card.label} to={card.href} className="card hover:shadow-elevated transition-shadow">
+            <Link key={card.label} to={card.href}
+              className="card hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group">
               <div className="card-body">
-                <div className="flex items-center justify-between">
+                <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm text-navy-500">{card.label}</p>
-                    <p className="text-2xl font-bold text-navy-900 mt-1">{card.value}</p>
+                    <p className="text-xs font-semibold text-navy-500 uppercase tracking-wider">{card.label}</p>
+                    <p className="stat-value tabular">{card.value}</p>
                   </div>
-                  <div className={cn('p-3 rounded-lg', card.color)}>
-                    <Icon className="h-6 w-6" aria-hidden="true" />
+                  <div className={cn('h-11 w-11 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110', card.color)}>
+                    <Icon className="h-5 w-5" />
                   </div>
                 </div>
               </div>
@@ -231,118 +195,108 @@ export function DashboardPage() {
         })}
       </div>
 
-      {/* Budget summary — only show if there's real data */}
+      {/* ── Budget overview (only if data exists) ───────────── */}
       {totalBudget > 0 && (
         <div className="card">
           <div className="card-body">
-            <h2 className="text-lg font-semibold text-navy-900 mb-4">Budget Overview</h2>
-            <div className="grid gap-4 sm:grid-cols-3 mb-4">
+            <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-sm text-navy-500">Total spent</p>
-                <p className="text-xl font-bold text-navy-900 mt-1">{formatCurrency(totalSpent, 'INR')}</p>
+                <h2 className="section-title">Overall Budget</h2>
+                <p className="section-subtitle">Across all your trips</p>
               </div>
-              <div>
-                <p className="text-sm text-navy-500">Total budgeted</p>
-                <p className="text-xl font-bold text-navy-900 mt-1">{formatCurrency(totalBudget, 'INR')}</p>
-              </div>
-              <div>
-                <p className="text-sm text-navy-500">Remaining</p>
-                <p className={cn('text-xl font-bold mt-1', totalBudget - totalSpent < 0 ? 'text-red-600' : 'text-green-600')}>
-                  {formatCurrency(Math.abs(totalBudget - totalSpent), 'INR')}
-                  {totalBudget - totalSpent < 0 ? ' over' : ' left'}
-                </p>
-              </div>
+              <Link to="/analytics" className="text-xs font-semibold text-primary-600 hover:text-primary-700 flex items-center gap-1">
+                Full analytics <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-            <div className="h-3 bg-navy-200 rounded-full overflow-hidden">
-              <div
-                className={cn(
-                  'h-full rounded-full transition-all',
-                  budgetUsed > 80 ? 'bg-red-500' : budgetUsed > 50 ? 'bg-yellow-500' : 'bg-green-500',
-                )}
-                style={{ width: `${Math.min(100, budgetUsed)}%` }}
-              />
+            <div className="grid gap-6 sm:grid-cols-3 mb-4">
+              {[
+                { label: 'Spent',     value: formatCurrency(totalSpent, 'INR'),              color: 'text-navy-900' },
+                { label: 'Budgeted',  value: formatCurrency(totalBudget, 'INR'),             color: 'text-navy-900' },
+                { label: 'Remaining', value: formatCurrency(Math.abs(totalBudget - totalSpent), 'INR'),
+                  color: totalBudget >= totalSpent ? 'text-green-600' : 'text-red-600',
+                  suffix: totalBudget < totalSpent ? ' over' : ' left' },
+              ].map(stat => (
+                <div key={stat.label}>
+                  <p className="text-xs text-navy-500 mb-1">{stat.label}</p>
+                  <p className={cn('text-xl font-bold tabular', stat.color)}>
+                    {stat.value}{stat.suffix ?? ''}
+                  </p>
+                </div>
+              ))}
             </div>
-            <p className="text-xs text-navy-500 mt-1">{budgetUsed}% of total budget used across all trips</p>
+            <div className="h-2.5 bg-navy-100 rounded-full overflow-hidden">
+              <div className={cn('h-full rounded-full transition-all duration-700',
+                globalPct > 90 ? 'bg-red-500' : globalPct > 70 ? 'bg-amber-500' : 'bg-green-500')}
+                style={{ width: `${Math.min(100, globalPct)}%` }} />
+            </div>
+            <p className="text-xs text-navy-400 mt-1.5">{globalPct}% of total budget used</p>
           </div>
         </div>
       )}
 
-      {/* Trips list */}
+      {/* ── Trips list ──────────────────────────────────────── */}
       <div className="card">
         <div className="card-header flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-navy-900">Your Trips</h2>
-          <Link to="/trips" className="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center gap-1">
-            View all <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <div>
+            <h2 className="section-title">Your Trips</h2>
+            <p className="section-subtitle">{trips.length} trip{trips.length !== 1 ? 's' : ''} total</p>
+          </div>
+          <Link to="/trips" className="text-xs font-semibold text-primary-600 hover:text-primary-700 flex items-center gap-1">
+            View all <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         {trips.length === 0 ? (
-          <div className="card-body text-center py-16">
-            <div className="mx-auto h-20 w-20 rounded-2xl bg-primary-50 flex items-center justify-center mb-4">
-              <MapPin className="h-10 w-10 text-primary-400" aria-hidden="true" />
+          <div className="empty-state">
+            <div className="empty-state-icon">
+              <MapPin className="h-7 w-7 text-navy-400" />
             </div>
-            <h3 className="text-lg font-medium text-navy-900 mb-2">No trips yet</h3>
+            <h3 className="text-base font-semibold text-navy-900 mb-1">No trips yet</h3>
             <p className="text-navy-500 text-sm mb-6 max-w-xs mx-auto">
-              Create your first trip to start tracking expenses, inviting participants, and generating AI itineraries.
+              Create your first trip to start tracking expenses, inviting people, and generating AI itineraries.
             </p>
-            <Link to="/trips/new" className="btn-primary inline-flex items-center gap-2">
-              <Plus className="h-4 w-4" aria-hidden="true" /> Create Your First Trip
+            <Link to="/trips/new" className="btn-primary inline-flex">
+              <Plus className="h-4 w-4" /> Create First Trip
             </Link>
           </div>
         ) : (
-          <div className="divide-y divide-navy-200">
-            {trips.slice(0, 8).map((trip) => {
-              const gradient = getGradient(trip.destination, trip.title);
-              const budgetPct = trip.estimatedBudgetMinor
+          <div className="divide-y divide-navy-100">
+            {trips.slice(0, 8).map(trip => {
+              const gradient = getTripGradient(trip.title, trip.destination);
+              const pct = trip.estimatedBudgetMinor
                 ? Math.min(100, Math.round(((trip.totalExpensesMinor ?? 0) / trip.estimatedBudgetMinor) * 100))
                 : null;
-
               return (
-                <Link
-                  key={trip.id}
-                  to={`/trips/${trip.id}`}
-                  className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 hover:bg-navy-50 transition-colors"
-                >
-                  {/* Gradient thumbnail */}
-                  <div className={cn('relative h-14 w-14 rounded-xl bg-gradient-to-br flex-shrink-0 overflow-hidden', gradient)}>
-                    {trip.coverImageUrl && (
-                      <img
-                        src={trip.coverImageUrl}
-                        alt=""
-                        className="absolute inset-0 h-full w-full object-cover"
-                      />
-                    )}
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <MapPin className="h-6 w-6 text-white/70" aria-hidden="true" />
-                    </div>
+                <Link key={trip.id} to={`/trips/${trip.id}`}
+                  className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 hover:bg-navy-50/60 transition-colors group">
+                  {/* Thumbnail */}
+                  <div className={cn('relative h-14 w-14 sm:h-16 sm:w-16 rounded-xl flex-shrink-0 overflow-hidden bg-gradient-to-br', gradient)}>
+                    {trip.coverImageUrl
+                      ? <img src={trip.coverImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                      : <MapPin className="absolute inset-0 m-auto h-6 w-6 text-white/60" />
+                    }
                   </div>
 
                   {/* Info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                      <h3 className="font-semibold text-navy-900">{trip.title}</h3>
+                      <h3 className="font-semibold text-navy-900 group-hover:text-primary-700 transition-colors">{trip.title}</h3>
                       <StatusBadge status={trip.status} />
                     </div>
-                    <p className="text-sm text-navy-500">{trip.destination}</p>
-                    <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-navy-500">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-3 w-3" aria-hidden="true" />
-                        {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Users className="h-3 w-3" aria-hidden="true" />
-                        {trip.participantCount} people
-                      </span>
+                    <p className="text-sm text-navy-500 flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5" />{trip.destination}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-navy-400">
+                      <span className="flex items-center gap-1"><Calendar className="h-3 w-3" />{formatDate(trip.startDate)} – {formatDate(trip.endDate)}</span>
+                      <span className="flex items-center gap-1"><Users className="h-3 w-3" />{trip.participantCount} people</span>
                     </div>
-                    {budgetPct !== null && <BudgetBar used={budgetPct} />}
+                    {pct !== null && <BudgetBar pct={pct} />}
                   </div>
 
                   {/* Amount */}
                   <div className="text-right flex-shrink-0">
-                    <p className="font-semibold text-navy-900">
-                      {formatCurrency(trip.totalExpensesMinor ?? 0, trip.currency)}
-                    </p>
-                    <p className="text-xs text-navy-500">{trip.expenseCount ?? 0} expenses</p>
+                    <p className="font-bold text-navy-900 tabular">{formatCurrency(trip.totalExpensesMinor ?? 0, trip.currency)}</p>
+                    <p className="text-xs text-navy-400">{trip.expenseCount ?? 0} expenses</p>
                   </div>
                 </Link>
               );
@@ -351,36 +305,37 @@ export function DashboardPage() {
         )}
       </div>
 
-      {/* Quick actions */}
+      {/* ── Quick actions ────────────────────────────────────── */}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Link to="/trips/new" className="card p-5 hover:shadow-elevated transition-shadow flex items-center gap-4">
-          <div className="p-3 rounded-xl bg-primary-100">
-            <Plus className="h-6 w-6 text-primary-600" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="font-semibold text-navy-900">New Trip</p>
-            <p className="text-sm text-navy-500">Start planning</p>
-          </div>
-        </Link>
-        <Link to="/analytics" className="card p-5 hover:shadow-elevated transition-shadow flex items-center gap-4">
-          <div className="p-3 rounded-xl bg-teal-100">
-            <TrendingUp className="h-6 w-6 text-teal-600" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="font-semibold text-navy-900">Analytics</p>
-            <p className="text-sm text-navy-500">View spending insights</p>
-          </div>
-        </Link>
-        <Link to="/notifications" className="card p-5 hover:shadow-elevated transition-shadow flex items-center gap-4">
-          <div className="p-3 rounded-xl bg-purple-100">
-            <CheckCircle className="h-6 w-6 text-purple-600" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="font-semibold text-navy-900">Notifications</p>
-            <p className="text-sm text-navy-500">Check updates</p>
-          </div>
-        </Link>
+        {[
+          { to: '/trips/new',    icon: Plus,       label: 'New Trip',       sub: 'Start planning',     color: 'bg-primary-50 text-primary-600' },
+          { to: '/analytics',    icon: TrendingUp, label: 'Analytics',      sub: 'View insights',      color: 'bg-teal-50 text-teal-600'       },
+          { to: '/notifications',icon: Sparkles,   label: 'Notifications',  sub: 'Check updates',      color: 'bg-purple-50 text-purple-600'   },
+        ].map(item => {
+          const Icon = item.icon;
+          return (
+            <Link key={item.label} to={item.to}
+              className="card hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 group">
+              <div className="card-body flex items-center gap-4">
+                <div className={cn('h-11 w-11 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110', item.color)}>
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="font-semibold text-navy-900">{item.label}</p>
+                  <p className="text-xs text-navy-400">{item.sub}</p>
+                </div>
+              </div>
+            </Link>
+          );
+        })}
       </div>
     </div>
   );
+}
+
+function getGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'morning';
+  if (h < 17) return 'afternoon';
+  return 'evening';
 }
