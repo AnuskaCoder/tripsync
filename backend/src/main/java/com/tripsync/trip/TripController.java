@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -92,5 +93,48 @@ public class TripController {
             @PathVariable UUID tripId) {
         TripDashboardSummary response = tripService.getTripDashboard(tripId, principal.getUserId());
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{tripId}/duplicate")
+    public ResponseEntity<ApiResponse<TripResponse>> duplicateTrip(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId) {
+        return ResponseEntity.status(201).body(ApiResponse.success(
+                tripService.duplicateTrip(tripId, principal.getUserId()), "Trip duplicated"));
+    }
+
+    @PostMapping("/{tripId}/cancel")
+    public ResponseEntity<ApiResponse<TripResponse>> cancelTrip(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                tripService.cancelTrip(tripId, principal.getUserId()), "Trip cancelled"));
+    }
+
+    @GetMapping("/{tripId}/announcements")
+    public ResponseEntity<ApiResponse<PageResponse<TripService.AnnouncementView>>> getAnnouncements(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId,
+            @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
+        return ResponseEntity.ok(ApiResponse.success(
+                tripService.getAnnouncements(tripId, principal.getUserId(), pageable)));
+    }
+
+    @PostMapping("/{tripId}/announcements")
+    public ResponseEntity<ApiResponse<TripService.AnnouncementView>> createAnnouncement(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId,
+            @Valid @RequestBody TripService.AnnouncementRequest request) {
+        return ResponseEntity.status(201).body(ApiResponse.success(
+                tripService.createAnnouncement(tripId, principal.getUserId(), request), "Announcement posted"));
+    }
+
+    @PatchMapping("/{tripId}/share")
+    public ResponseEntity<ApiResponse<TripService.ShareView>> updateShare(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId,
+            @RequestBody TripService.ShareRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                tripService.updateShare(tripId, principal.getUserId(), request), "Share settings updated"));
     }
 }

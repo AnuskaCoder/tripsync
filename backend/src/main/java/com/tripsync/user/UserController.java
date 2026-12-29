@@ -13,6 +13,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/v1/users")
 @RequiredArgsConstructor
@@ -58,6 +60,40 @@ public class UserController {
     public ResponseEntity<ApiResponse<Void>> deactivateAccount(@AuthenticationPrincipal UserPrincipal principal) {
         userService.deactivateAccount(principal.getUserId());
         return ResponseEntity.ok(ApiResponse.success(null, "Account deactivated"));
+    }
+
+    @GetMapping("/me/sessions")
+    public ResponseEntity<ApiResponse<java.util.List<UserService.SessionView>>> getSessions(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success(userService.getSessions(principal.getUserId())));
+    }
+
+    @DeleteMapping("/me/sessions/{sessionId}")
+    public ResponseEntity<ApiResponse<Void>> revokeSession(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID sessionId) {
+        userService.revokeSession(principal.getUserId(), sessionId);
+        return ResponseEntity.ok(ApiResponse.success(null, "Session revoked"));
+    }
+
+    @PostMapping("/me/sessions/revoke-all")
+    public ResponseEntity<ApiResponse<Void>> revokeAllSessions(@AuthenticationPrincipal UserPrincipal principal) {
+        userService.revokeAllSessions(principal.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(null, "All sessions revoked"));
+    }
+
+    @GetMapping("/me/preferences")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> getPreferences(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success(userService.getPreferences(principal.getUserId())));
+    }
+
+    @PatchMapping("/me/preferences")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> updatePreferences(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody java.util.Map<String, Object> updates) {
+        return ResponseEntity.ok(ApiResponse.success(
+                userService.updatePreferences(principal.getUserId(), updates), "Preferences updated"));
     }
 
     @Data

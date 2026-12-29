@@ -1,13 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
-import { DollarSign, TrendingUp, PieChart, Download } from 'lucide-react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { DollarSign, TrendingUp, PieChart, Download, Sparkles, Loader2 } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { formatCurrency, formatDate, cn } from '@/utils/cn';
+import { toast } from 'react-hot-toast';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
   PieChart as RechartsPieChart, Pie, Cell,
 } from 'recharts';
 import { expenseApi } from '@/services/expenseApi';
 import { settlementApi } from '@/services/settlementApi';
+import { analyticsApi, type PostTripReport } from '@/services/analyticsApi';
+import { tripApi } from '@/services/tripApi';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Button } from '@/components/ui';
 import { useParams } from 'react-router-dom';
 import type { Expense, ParticipantBalance } from '@/types';
 
@@ -126,14 +130,66 @@ export function TripAnalyticsPage() {
     enabled: !!tripId,
   });
 
+  const { data: overview } = useQuery({
+    queryKey: ['tripAnalyticsOverview', tripId],
+    queryFn: () => analyticsApi.getOverview(tripId!),
+    enabled: !!tripId,
+  });
+
+  const { data: tripData } = useQuery({
+    queryKey: ['trip', tripId],
+    queryFn: () => tripApi.getTrip(tripId!),
+    enabled: !!tripId,
+  });
+
+  const [report, setReport] = useState<PostTripReport | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null);
+
+  const reportMutation = useMutation({
+    mutationFn: () => analyticsApi.getPostTripReport(tripId!),
+    onSuccess: (data) => { setReport(data); setReportOpen(true); },
+    onError: () => toast.error('Failed to generate post-trip report'),
+  });
+
+  const handleExport = async (format: 'csv' | 'pdf') => {
+    if (!tripId) return;
+    setExporting(format);
+    try {
+      if (format === 'csv') await analyticsApi.exportCsv(tripId);
+      else await analyticsApi.exportPdf(tripId);
+      toast.success(`Report exported as ${format.toUpperCase()}`);
+    } catch { toast.error(`Failed to export ${format.toUpperCase()}`); }
+    finally { setExporting(null); }
+  };
+
   const isLoading = expensesLoading || balancesLoading;
   const error = expensesError || balancesError;
 
-  const expenses = expensesData?.content || [];
-  const balances = balancesData?.balances || [];
+  const allExpenses = useMemo(() => expensesData?.content || [], [expensesData]);
+  const expenses = useMemo(() => {
+    if (dateRange === 'all') return allExpenses;
+    const now = new Date();
+    const cutoff = new Date(now);
+    cutoff.setDate(now.getDate() - (dateRange === 'week' ? 7 : 30));
+    return allExpenses.filter((e: Expense) => {
+      if (!e.expenseDate) return false;
+      return new Date(e.expenseDate) >= cutoff;
+    });
+  }, [allExpenses, dateRange]);
+  const balances = useMemo(() => balancesData?.balances || [], [balancesData]);
 
   // Compute category spending
   const categorySpending = useMemo((): CategorySpending[] => {
+    if (dateRange === 'all' && overview?.byCategory && overview.byCategory.length > 0) {
+      const rows = overview.byCategory.map((c) => {
+        const category = (c.categoryName || c.category || c.name || 'Other') as string;
+        const amount = (c.amountMinor ?? c.amount ?? c.totalMinor ?? 0) as number;
+        return { category, amount, count: (c.expenseCount ?? c.count ?? 0) as number, color: CATEGORY_COLORS[category] || '#6B7280' };
+      });
+      const t = rows.reduce((s, r) => s + r.amount, 0);
+      return rows.map((r) => ({ ...r, percentage: t > 0 ? Math.round((r.amount / t) * 100) : 0 })).sort((a, b) => b.amount - a.amount);
+    }
     const categoryMap = new Map<string, { amount: number; count: number }>();
     
     expenses.forEach((expense: Expense) => {
@@ -155,10 +211,20 @@ export function TripAnalyticsPage() {
         count: data.count,
       }))
       .sort((a, b) => b.amount - a.amount);
-  }, [expenses]);
+  }, [expenses, overview, dateRange]);
 
   // Compute family spending
   const familySpending = useMemo((): FamilySpending[] => {
+    if (dateRange === 'all' && overview?.byFamily && overview.byFamily.length > 0) {
+      const familyColors = ['#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#06B6D4', '#84CC16', '#F97316'];
+      const rows = overview.byFamily.map((f, index) => ({
+        family: (f.familyName || f.family || f.name || 'Individual Participants') as string,
+        amount: (f.amountMinor ?? f.amount ?? f.totalMinor ?? 0) as number,
+        color: familyColors[index % familyColors.length],
+      }));
+      const t = rows.reduce((s, r) => s + r.amount, 0);
+      return rows.map((r) => ({ ...r, percentage: t > 0 ? Math.round((r.amount / t) * 100) : 0 })).sort((a, b) => b.amount - a.amount);
+    }
     const familyMap = new Map<string, number>();
     
     balances.forEach((balance: ParticipantBalance) => {
@@ -178,10 +244,15 @@ export function TripAnalyticsPage() {
         color: familyColors[index % familyColors.length],
       }))
       .sort((a, b) => b.amount - a.amount);
-  }, [balances]);
+  }, [balances, overview, dateRange]);
 
   // Compute daily spending
   const dailySpending = useMemo((): DailySpending[] => {
+    if (dateRange === 'all' && overview?.dailySpending && overview.dailySpending.length > 0) {
+      return overview.dailySpending
+        .map((d) => ({ date: String(d.date), amount: (d.amountMinor ?? d.amount ?? 0) as number }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+    }
     const dailyMap = new Map<string, number>();
     
     expenses.forEach((expense: Expense) => {
@@ -195,10 +266,27 @@ export function TripAnalyticsPage() {
     return Array.from(dailyMap.entries())
       .map(([date, amount]) => ({ date, amount }))
       .sort((a, b) => a.date.localeCompare(b.date));
-  }, [expenses]);
+  }, [expenses, overview, dateRange]);
 
-  // Top spenders from balances
+  // Top spenders from balances (supplemented by overview.byParticipant when available)
   const topSpenders = useMemo(() => {
+    if (dateRange === 'all' && overview?.byParticipant && overview.byParticipant.length > 0) {
+      return overview.byParticipant
+        .map((p) => {
+          const name = (p.userName || p.name || 'Unknown') as string;
+          const balance = (p.balanceMinor ?? 0) as number;
+          return {
+            name,
+            avatar: name.split(' ').map((n: string) => n[0]).join('') || 'U',
+            paid: (p.totalPaidMinor ?? p.paidMinor ?? p.amountMinor ?? 0) as number,
+            share: (p.totalShareMinor ?? p.shareMinor ?? 0) as number,
+            balance,
+            color: balance >= 0 ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600',
+          };
+        })
+        .sort((a, b) => b.paid - a.paid)
+        .slice(0, 10);
+    }
     return balances
       .map((balance: ParticipantBalance) => ({
         name: balance.user?.fullName || 'Unknown',
@@ -210,11 +298,19 @@ export function TripAnalyticsPage() {
       }))
       .sort((a, b) => b.paid - a.paid)
       .slice(0, 10);
-  }, [balances]);
+  }, [balances, overview, dateRange]);
 
-  const totalSpent = categorySpending.reduce((sum, c) => sum + c.amount, 0);
-  const budget = 5000000; // TODO: Get from trip settings
-  const budgetUsed = budget > 0 ? Math.min(Math.round((totalSpent / budget) * 100), 100) : 0;
+  const totalSpent = dateRange === 'all' && overview?.totalSpentMinor != null
+    ? overview.totalSpentMinor
+    : categorySpending.reduce((sum, c) => sum + c.amount, 0);
+  const budget = overview?.budgetMinor ?? tripData?.estimatedBudgetMinor ?? 0;
+  const budgetUsedRaw = overview?.budgetUsedPercentage;
+  const budgetUsed = dateRange === 'all' && budgetUsedRaw != null
+    ? Math.min(Math.round(budgetUsedRaw), 100)
+    : budget > 0 ? Math.min(Math.round((totalSpent / budget) * 100), 100) : 0;
+  const remaining = dateRange === 'all' && overview?.remainingMinor != null
+    ? overview.remainingMinor
+    : Math.max(0, budget - totalSpent);
   const totalCategories = categorySpending.length;
 
   const COLORS = categorySpending.map(c => c.color);
@@ -263,10 +359,20 @@ export function TripAnalyticsPage() {
             <option value="week">This Week</option>
             <option value="month">This Month</option>
           </select>
-          <button className="btn-secondary">
-            <Download className="h-4 w-4 mr-2" aria-hidden="true" />
-            Export Report
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn-primary" onClick={() => reportMutation.mutate()} disabled={reportMutation.isPending}>
+              {reportMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4 mr-2" aria-hidden="true" />}
+              Post-trip AI Report
+            </button>
+            <button className="btn-secondary" onClick={() => handleExport('csv')} disabled={exporting !== null}>
+              <Download className="h-4 w-4 mr-2" aria-hidden="true" />
+              {exporting === 'csv' ? 'Exporting…' : 'Export CSV'}
+            </button>
+            <button className="btn-secondary" onClick={() => handleExport('pdf')} disabled={exporting !== null}>
+              <Download className="h-4 w-4 mr-2" aria-hidden="true" />
+              {exporting === 'pdf' ? 'Exporting…' : 'Export PDF'}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -306,7 +412,7 @@ export function TripAnalyticsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-navy-500">Remaining</p>
-                <p className="text-2xl font-bold text-navy-900 mt-1">{formatCurrency(Math.max(0, budget - totalSpent), 'INR')}</p>
+                <p className="text-2xl font-bold text-navy-900 mt-1">{formatCurrency(remaining, 'INR')}</p>
               </div>
               <div className="p-3 rounded-lg bg-teal-100">
                 <DollarSign className="h-6 w-6 text-teal-600" aria-hidden="true" />
@@ -494,6 +600,31 @@ export function TripAnalyticsPage() {
           </div>
         </div>
       </div>
+
+      <Dialog open={reportOpen} onOpenChange={setReportOpen}>
+        <DialogContent className="sm:max-w-[640px] max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>{report?.title || 'Post-trip Report'}</DialogTitle></DialogHeader>
+          {report ? (
+            <div className="space-y-4">
+              <p className="text-navy-700 leading-relaxed">{report.summary}</p>
+              {report.highlights?.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-navy-900 mb-2">Highlights</h3>
+                  <ul className="list-disc pl-5 space-y-1 text-navy-700">{report.highlights.map((h, i) => <li key={i}>{h}</li>)}</ul>
+                </div>
+              )}
+              {report.recommendations?.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-navy-900 mb-2">Recommendations</h3>
+                  <ul className="list-disc pl-5 space-y-1 text-navy-700">{report.recommendations.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                </div>
+              )}
+              {report.generatedAt && <p className="text-xs text-navy-500">Generated {formatDate(report.generatedAt)}</p>}
+            </div>
+          ) : <p className="text-navy-500">No report yet.</p>}
+          <DialogFooter><Button variant="outline" onClick={() => setReportOpen(false)}>Close</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

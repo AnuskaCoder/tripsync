@@ -6,7 +6,9 @@ import com.tripsync.user.User;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.OffsetDateTime;
@@ -56,7 +58,8 @@ public class Trip {
     private Long estimatedBudgetMinor;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "trip_status")
     @Builder.Default
     private TripStatus status = TripStatus.DRAFT;
 
@@ -85,6 +88,13 @@ public class Trip {
 
     @Column(name = "archived_at")
     private OffsetDateTime archivedAt;
+
+    @Column(name = "share_enabled", nullable = false)
+    @Builder.Default
+    private boolean shareEnabled = false;
+
+    @Column(name = "share_token", length = 255)
+    private String shareToken;
 
     public UUID getId() { return id; }
     public void setId(UUID value) { id = value; }
@@ -116,4 +126,8 @@ public class Trip {
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public OffsetDateTime getArchivedAt() { return archivedAt; }
     public void setArchivedAt(OffsetDateTime value) { archivedAt = value; }
+    public boolean isShareEnabled() { return shareEnabled; }
+    public void setShareEnabled(boolean value) { shareEnabled = value; }
+    public String getShareToken() { return shareToken; }
+    public void setShareToken(String value) { shareToken = value; }
 }

@@ -51,3 +51,5 @@ __pycache__/
 
 # VS Code
 .vscode/
+.vercel
+.env*

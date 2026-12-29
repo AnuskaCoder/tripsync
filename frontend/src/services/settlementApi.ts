@@ -1,11 +1,24 @@
 import { api } from './api';
-import type { 
-  ParticipantBalance, SettlementSuggestion, SettlementEngineResult,
+import type {
+  SettlementEngineResult,
   Settlement, SettlementCreateRequest, SettlementConfirmRequest,
   Payment, PaymentCreateRequest, PaymentVerifyRequest,
   UpiIntentRequest, UpiIntentResponse,
   PageResponse
 } from '@/types';
+
+export interface SettlementAuditEntry {
+  id: string;
+  settlementId?: string;
+  paymentId?: string;
+  entityType: string;
+  fieldName: string;
+  oldValue?: string;
+  newValue?: string;
+  changedById?: string;
+  changedByName: string;
+  changedAt: string;
+}
 
 export const settlementApi = {
   // Balances & Optimization
@@ -53,6 +66,25 @@ export const settlementApi = {
   // UPI Intent
   async generateUpiIntent(tripId: string, data: UpiIntentRequest): Promise<UpiIntentResponse> {
     const response = await api.post<UpiIntentResponse>(`/v1/trips/${tripId}/settlements/upi-intent`, data);
+    return response.data;
+  },
+
+  async getHistory(tripId: string): Promise<SettlementAuditEntry[]> {
+    const response = await api.get<SettlementAuditEntry[]>(`/v1/trips/${tripId}/settlements/history`);
+    return response.data;
+  },
+
+  async sendReminder(tripId: string, targetUserId?: string): Promise<{ remindersSent: number }> {
+    const response = await api.post<{ remindersSent: number }>(`/v1/trips/${tripId}/settlements/remind`, null, {
+      params: targetUserId ? { targetUserId } : undefined,
+    });
+    return response.data;
+  },
+
+  async exportCsv(tripId: string): Promise<Blob> {
+    const response = await api.get<Blob>(`/v1/trips/${tripId}/settlements/export`, {
+      responseType: 'blob',
+    });
     return response.data;
   },
 };

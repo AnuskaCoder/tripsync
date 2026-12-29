@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Images, Plus, Grid, List, Filter, Heart, MessageCircle, Download, Trash2, Share2, Calendar, MapPin, X, Loader2, Send, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState, useRef, useEffect } from 'react';
-import { formatDateTime, cn } from '@/utils/cn';
-import { mediaApi } from '@/services/mediaApi';
+import { Images, Plus, Grid, List, Filter, Heart, MessageCircle, Download, Trash2, Share2, Calendar, MapPin, X, Loader2, Send, ChevronLeft, ChevronRight, Pencil, Check, FolderOpen } from 'lucide-react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { formatDateTime, formatDate, cn } from '@/utils/cn';
+import { mediaApi, type MediaAlbum } from '@/services/mediaApi';
 import type { Media, ActivityFeed, PageResponse } from '@/types';
 import { useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -30,6 +30,29 @@ export function TripMemoriesPage() {
   const [activeFeedTab, setActiveFeedTab] = useState<'all' | 'media' | 'expenses' | 'settlements'>('all');
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [selectedAlbum, setSelectedAlbum] = useState<string>('all');
+  const [newAlbumName, setNewAlbumName] = useState('');
+  const emptyUploadRef = useRef<HTMLInputElement>(null);
+
+  const { data: albums } = useQuery({
+    queryKey: ['media', 'albums', tripId],
+    queryFn: () => mediaApi.getAlbums(tripId!),
+    enabled: !!tripId,
+  });
+  const albumList: MediaAlbum[] = albums ?? [];
+
+  const createAlbumMutation = useMutation({
+    mutationFn: (name: string) => mediaApi.createAlbum(tripId!, { name }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['media', 'albums', tripId] }); setNewAlbumName(''); toast.success('Album created'); },
+    onError: (e: { response?: { data?: { message?: string } } }) => toast.error(e?.response?.data?.message || 'Failed to create album'),
+  });
+
+  const deleteAlbumMutation = useMutation({
+    mutationFn: (albumId: string) => mediaApi.deleteAlbum(tripId!, albumId),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['media', 'albums', tripId] }); if (selectedAlbum !== 'all') setSelectedAlbum('all'); toast.success('Album deleted'); },
+    onError: () => toast.error('Failed to delete album'),
+  });
 
   // Fetch media
   const { data: mediaData, isLoading: mediaLoading, error: mediaError, refetch: refetchMedia } = useQuery({
@@ -61,7 +84,7 @@ export function TripMemoriesPage() {
       queryClient.invalidateQueries({ queryKey: ['media', 'activity-feed', tripId] });
       toast.success('Media uploaded successfully');
     },
-    onError: (error: any) => {
+    onError: (error: { response?: { data?: { message?: string } } }) => {
       toast.error(error.response?.data?.message || 'Failed to upload media');
     },
   });
@@ -73,7 +96,7 @@ export function TripMemoriesPage() {
       queryClient.invalidateQueries({ queryKey: ['media', 'list', tripId] });
       toast.success('Media deleted');
     },
-    onError: (error: any) => {
+    onError: (error: { response?: { data?: { message?: string } } }) => {
       toast.error(error.response?.data?.message || 'Failed to delete media');
     },
   });
@@ -103,7 +126,7 @@ export function TripMemoriesPage() {
       queryClient.invalidateQueries({ queryKey: ['media', 'list', tripId] });
       setCommentInputs(prev => ({ ...prev, [mediaId]: '' }));
     },
-    onError: (error: any) => {
+    onError: (error: { response?: { data?: { message?: string } } }) => {
       toast.error(error.response?.data?.message || 'Failed to add comment');
     },
   });
@@ -115,7 +138,7 @@ export function TripMemoriesPage() {
       setUploadProgress(prev => ({ ...prev, [mediaId]: 0 }));
       try {
         await uploadMutation.mutateAsync({ file, mediaId });
-      } catch (e) {
+      } catch {
         // Error handled by mutation
       }
     });
@@ -139,11 +162,65 @@ export function TripMemoriesPage() {
     }
   };
 
+  const handleDownload = async (mediaId: string) => {
+    try {
+      const { url } = await mediaApi.getDownloadUrl(tripId!, mediaId);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch {
+      toast.error('Failed to get download link');
+    }
+  };
+
+  const handleShare = async () => {
+    const link = `${window.location.origin}/trips/${tripId}/memories`;
+    try { await navigator.clipboard.writeText(link); toast.success('Link copied to clipboard'); }
+    catch { toast.error('Could not copy link'); }
+  };
+
+  const handleCaptionSave = async (mediaId: string, caption: string) => {
+    try {
+      await mediaApi.updateMedia(tripId!, mediaId, { caption });
+      queryClient.invalidateQueries({ queryKey: ['media', 'list', tripId] });
+      toast.success('Caption updated');
+    } catch { toast.error('Failed to update caption'); }
+  };
+
+  const handleAssignAlbum = async (mediaId: string, albumId: string | null) => {
+    try {
+      await mediaApi.updateMedia(tripId!, mediaId, { albumId });
+      queryClient.invalidateQueries({ queryKey: ['media', 'list', tripId] });
+      toast.success('Album updated');
+    } catch { toast.error('Failed to assign album'); }
+  };
+
+  const handleCreateAlbum = () => {
+    const name = newAlbumName.trim();
+    if (!name) return;
+    createAlbumMutation.mutate(name);
+  };
+
   const filteredMedia = (mediaData?.content || []).filter(m => {
-    if (filter === 'photos') return m.fileType.startsWith('image/');
-    if (filter === 'videos') return m.fileType.startsWith('video/');
+    if (filter === 'photos' && !m.fileType.startsWith('image/')) return false;
+    if (filter === 'videos' && !m.fileType.startsWith('video/')) return false;
+    if (selectedAlbum !== 'all') {
+      const ext = m as Media & { albumId?: string | null; album?: { id?: string } | null };
+      const albumId = ext.albumId || ext.album?.id;
+      if (albumId !== selectedAlbum) return false;
+    }
     return true;
   });
+
+  const groupedMedia = useMemo(() => {
+    const groups = new Map<string, Media[]>();
+    filteredMedia.forEach((m) => {
+      const raw = m.takenAt || m.createdAt || '';
+      const key = raw ? raw.split('T')[0] : 'Unknown date';
+      const arr = groups.get(key) || [];
+      arr.push(m);
+      groups.set(key, arr);
+    });
+    return Array.from(groups.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [filteredMedia]);
 
   if (!tripId) {
     return <div className="p-4 text-red-600">No trip ID provided</div>;
@@ -161,7 +238,7 @@ export function TripMemoriesPage() {
           <Button variant="ghost" size="icon" onClick={() => setShowActivityFeed(!showActivityFeed)} aria-pressed={showActivityFeed} aria-label={showActivityFeed ? 'Hide activity feed' : 'Show activity feed'}>
             <Images className="h-5 w-5" />
           </Button>
-          <Dialog>
+          <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
             <DialogTrigger asChild>
               <Button className="btn-primary">
                 <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
@@ -172,10 +249,11 @@ export function TripMemoriesPage() {
               <DialogHeader>
                 <DialogTitle>Upload Photos & Videos</DialogTitle>
               </DialogHeader>
-              <UploadDialog 
-                onFilesSelected={handleFilesSelected} 
+              <UploadDialog
+                onFilesSelected={handleFilesSelected}
                 uploadProgress={uploadProgress}
                 isUploading={uploadMutation.isPending}
+                onDone={() => setUploadOpen(false)}
               />
             </DialogContent>
           </Dialog>
@@ -216,6 +294,23 @@ export function TripMemoriesPage() {
                   <SelectItem value="videos">Videos</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+          {/* Albums */}
+          <div className="mt-4 pt-4 border-t border-navy-200">
+            <div className="flex flex-wrap items-center gap-2">
+              <FolderOpen className="h-5 w-5 text-navy-400" aria-hidden="true" />
+              <button onClick={() => setSelectedAlbum('all')} className={cn('px-3 py-1.5 rounded-full text-sm font-medium', selectedAlbum === 'all' ? 'bg-primary-600 text-white' : 'bg-navy-100 text-navy-700 hover:bg-navy-200')}>All Albums</button>
+              {albumList.map((album) => (
+                <span key={album.id} className="inline-flex items-center gap-1">
+                  <button onClick={() => setSelectedAlbum(album.id)} className={cn('px-3 py-1.5 rounded-full text-sm font-medium', selectedAlbum === album.id ? 'bg-primary-600 text-white' : 'bg-navy-100 text-navy-700 hover:bg-navy-200')}>{album.name}</button>
+                  <button aria-label={`Delete album ${album.name}`} className="text-red-500 hover:text-red-700 text-xs" onClick={() => { if (confirm(`Delete album "${album.name}"?`)) deleteAlbumMutation.mutate(album.id); }}><X className="h-3.5 w-3.5" /></button>
+                </span>
+              ))}
+              <span className="flex items-center gap-2 ml-auto">
+                <Input value={newAlbumName} onChange={(e) => setNewAlbumName(e.target.value)} placeholder="New album name" className="w-44 h-9" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleCreateAlbum(); } }} />
+                <Button size="sm" onClick={handleCreateAlbum} disabled={!newAlbumName.trim() || createAlbumMutation.isPending}><Plus className="h-4 w-4 mr-1" aria-hidden="true" /> Create Album</Button>
+              </span>
             </div>
           </div>
         </div>
@@ -266,52 +361,60 @@ export function TripMemoriesPage() {
         </div>
       )}
 
-      {/* Media Grid/List */}
-      <div className={cn(
-        viewMode === 'grid' ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'space-y-4',
-        showActivityFeed && 'lg:pr-96'
-      )}>
-        {mediaLoading ? (
-          <div className="col-span-full flex items-center justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-primary-600" />
-          </div>
-        ) : mediaError ? (
-          <div className="col-span-full card-body text-center py-12 text-red-600">
-            <Images className="mx-auto h-10 w-10 mb-3" />
-            <h3 className="text-lg font-medium text-navy-900 mb-1">Failed to load media</h3>
-            <Button onClick={() => refetchMedia()}>Retry</Button>
-          </div>
-        ) : filteredMedia.length === 0 ? (
-          <div className="col-span-full card text-center py-16">
-            <Images className="mx-auto h-12 w-12 text-navy-300 mb-4" aria-hidden="true" />
-            <h3 className="text-lg font-medium text-navy-900 mb-2">No memories yet</h3>
-            <p className="text-navy-600 mb-6">Upload photos and videos to start building your trip album</p>
-            <Button className="btn-primary" onClick={() => {}}>
-              <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
-              Upload Media
-            </Button>
-          </div>
-        ) : (
-          filteredMedia.map((media) => (
-            <MediaCard
-              key={media.id}
-              media={media}
-              tripId={tripId!}
-              viewMode={viewMode}
-              onLike={handleLike}
-              onCommentClick={() => setShowComments(showComments === media.id ? null : media.id)}
-              onView={() => setSelectedMedia(media)}
-              onDelete={handleDeleteMedia}
-              showComments={showComments === media.id}
-              commentInput={commentInputs[media.id] || ''}
-              onCommentInputChange={(val) => setCommentInputs(prev => ({ ...prev, [media.id]: val }))}
-              onAddComment={handleAddComment}
-              isLiking={likeMutation.variables === media.id}
-              uploadProgress={uploadProgress[media.id]}
-            />
-          ))
-        )}
-      </div>
+      {/* Media Grid/List with timeline grouping */}
+      {mediaLoading ? (
+        <div className="flex items-center justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary-600" /></div>
+      ) : mediaError ? (
+        <div className="card-body text-center py-12 text-red-600">
+          <Images className="mx-auto h-10 w-10 mb-3" />
+          <h3 className="text-lg font-medium text-navy-900 mb-1">Failed to load media</h3>
+          <Button onClick={() => refetchMedia()}>Retry</Button>
+        </div>
+      ) : filteredMedia.length === 0 ? (
+        <div className="card text-center py-16">
+          <input ref={emptyUploadRef} type="file" multiple accept="image/*,video/*" className="hidden" onChange={(e) => { if (e.target.files?.length) handleFilesSelected(e.target.files); e.target.value = ''; }} />
+          <Images className="mx-auto h-12 w-12 text-navy-300 mb-4" aria-hidden="true" />
+          <h3 className="text-lg font-medium text-navy-900 mb-2">No memories yet</h3>
+          <p className="text-navy-600 mb-6">Upload photos and videos to start building your trip album</p>
+          <Button className="btn-primary" onClick={() => emptyUploadRef.current?.click()}>
+            <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
+            Upload Media
+          </Button>
+        </div>
+      ) : (
+        <div className={cn('space-y-8', showActivityFeed && 'lg:pr-96')}>
+          {groupedMedia.map(([dateKey, items]) => (
+            <section key={dateKey}>
+              <h2 className="text-base font-semibold text-navy-900 mb-3">{dateKey === 'Unknown date' ? 'Unknown date' : formatDate(dateKey)}</h2>
+              <div className={viewMode === 'grid' ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'space-y-4'}>
+                {items.map((media) => (
+                  <MediaCard
+                    key={media.id}
+                    media={media}
+                    tripId={tripId!}
+                    viewMode={viewMode}
+                    albums={albumList}
+                    onLike={handleLike}
+                    onCommentClick={() => setShowComments(showComments === media.id ? null : media.id)}
+                    onView={() => setSelectedMedia(media)}
+                    onDelete={handleDeleteMedia}
+                    onDownload={handleDownload}
+                    onShare={handleShare}
+                    onCaptionSave={handleCaptionSave}
+                    onAssignAlbum={handleAssignAlbum}
+                    showComments={showComments === media.id}
+                    commentInput={commentInputs[media.id] || ''}
+                    onCommentInputChange={(val) => setCommentInputs(prev => ({ ...prev, [media.id]: val }))}
+                    onAddComment={handleAddComment}
+                    isLiking={likeMutation.variables === media.id}
+                    uploadProgress={uploadProgress[media.id]}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
 
       {/* Media Viewer Modal */}
       {selectedMedia && (
@@ -329,10 +432,11 @@ export function TripMemoriesPage() {
 // SUB-COMPONENTS
 // ============================================
 
-function UploadDialog({ onFilesSelected, uploadProgress, isUploading }: { 
-  onFilesSelected: (files: FileList) => void; 
+function UploadDialog({ onFilesSelected, uploadProgress, isUploading, onDone }: {
+  onFilesSelected: (files: FileList) => void;
   uploadProgress: Record<string, number>;
   isUploading: boolean;
+  onDone?: () => void;
 }) {
   const [dragActive, setDragActive] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -411,7 +515,7 @@ function UploadDialog({ onFilesSelected, uploadProgress, isUploading }: {
         <Button variant="outline" onClick={() => inputRef.current?.click()} disabled={isUploading}>
           Add More Files
         </Button>
-        <Button onClick={() => {}} disabled={isUploading || Object.keys(uploadProgress).length === 0}>
+        <Button onClick={() => onDone?.()} disabled={isUploading}>
           {isUploading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -430,10 +534,15 @@ interface MediaCardProps {
   media: Media;
   tripId: string;
   viewMode: 'grid' | 'list';
+  albums?: MediaAlbum[];
   onLike: (mediaId: string) => void;
   onCommentClick: () => void;
   onView: () => void;
   onDelete: (mediaId: string) => void;
+  onDownload?: (mediaId: string) => void;
+  onShare?: (mediaId: string) => void;
+  onCaptionSave?: (mediaId: string, caption: string) => void;
+  onAssignAlbum?: (mediaId: string, albumId: string | null) => void;
   showComments: boolean;
   commentInput: string;
   onCommentInputChange: (val: string) => void;
@@ -442,13 +551,18 @@ interface MediaCardProps {
   uploadProgress?: number;
 }
 
-function MediaCard({ 
-  media, tripId, viewMode, onLike, onCommentClick, onView, onDelete, 
+function MediaCard({
+  media, tripId, viewMode, albums = [], onLike, onCommentClick, onView, onDelete,
+  onDownload, onShare, onCaptionSave, onAssignAlbum,
   showComments, commentInput, onCommentInputChange, onAddComment,
   isLiking, uploadProgress
 }: MediaCardProps) {
   const isVideo = media.fileType.startsWith('video/');
   const isUploading = uploadProgress !== undefined && uploadProgress < 100;
+  const [editingCaption, setEditingCaption] = useState(false);
+  const [captionDraft, setCaptionDraft] = useState(media.caption || '');
+  const extMedia = media as Media & { albumId?: string | null; album?: { id?: string } | null };
+  const currentAlbumId = extMedia.albumId || extMedia.album?.id || '';
 
   return (
     <div className={cn('card overflow-hidden relative group', viewMode === 'list' ? 'flex items-center' : 'flex flex-col', isUploading && 'opacity-75')}>
@@ -487,10 +601,10 @@ function MediaCard({
           </div>
         )}
         <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          <Button variant="ghost" size="icon" className="bg-white/90" aria-label="Download">
+          <Button variant="ghost" size="icon" className="bg-white/90" aria-label="Download" onClick={(e) => { e.stopPropagation(); onDownload?.(media.id); }}>
             <Download className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" className="bg-white/90" aria-label="Share">
+          <Button variant="ghost" size="icon" className="bg-white/90" aria-label="Share" onClick={(e) => { e.stopPropagation(); onShare?.(media.id); }}>
             <Share2 className="h-4 w-4" />
           </Button>
           <Button variant="ghost" size="icon" className="bg-white/90" aria-label="Delete" onClick={(e) => { e.stopPropagation(); onDelete(media.id); }}>
@@ -501,7 +615,30 @@ function MediaCard({
 
       {viewMode === 'grid' && (
         <div className="card-body flex-1 flex flex-col">
-          <p className="text-sm text-navy-700 line-clamp-2 flex-1">{media.caption}</p>
+          {editingCaption ? (
+            <div className="flex-1 space-y-2">
+              <Input value={captionDraft} onChange={(e) => setCaptionDraft(e.target.value)} placeholder="Caption" onClick={(e) => e.stopPropagation()} />
+              <div className="flex gap-2">
+                <Button size="sm" onClick={(e) => { e.stopPropagation(); onCaptionSave?.(media.id, captionDraft); setEditingCaption(false); }}><Check className="h-4 w-4 mr-1" aria-hidden="true" /> Save</Button>
+                <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setCaptionDraft(media.caption || ''); setEditingCaption(false); }}>Cancel</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 flex items-start gap-2">
+              <p className="text-sm text-navy-700 line-clamp-2 flex-1">{media.caption}</p>
+              <button aria-label="Edit caption" className="text-navy-400 hover:text-primary-600 shrink-0" onClick={(e) => { e.stopPropagation(); setCaptionDraft(media.caption || ''); setEditingCaption(true); }}><Pencil className="h-3.5 w-3.5" /></button>
+            </div>
+          )}
+          <MediaReactions tripId={tripId} mediaId={media.id} />
+          {albums.length > 0 && (
+            <div className="mt-2">
+              <label className="sr-only" htmlFor={`album-${media.id}`}>Album for this media</label>
+              <select id={`album-${media.id}`} className="input w-full h-9 text-sm" value={currentAlbumId} onClick={(e) => e.stopPropagation()} onChange={(e) => onAssignAlbum?.(media.id, e.target.value || null)}>
+                <option value="">No album</option>
+                {albums.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </div>
+          )}
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-navy-200">
             <div className="flex items-center gap-2">
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-100">
@@ -541,7 +678,25 @@ function MediaCard({
         <div className="flex-1 p-4">
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1 min-w-0">
-              <p className="font-medium text-navy-900">{media.caption}</p>
+              {editingCaption ? (
+                <div className="flex items-center gap-2">
+                  <Input value={captionDraft} onChange={(e) => setCaptionDraft(e.target.value)} className="flex-1" />
+                  <Button size="sm" onClick={(e) => { e.stopPropagation(); onCaptionSave?.(media.id, captionDraft); setEditingCaption(false); }}><Check className="h-4 w-4" aria-hidden="true" /></Button>
+                  <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setEditingCaption(false); }}>Cancel</Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <p className="font-medium text-navy-900">{media.caption}</p>
+                  <button aria-label="Edit caption" className="text-navy-400 hover:text-primary-600" onClick={(e) => { e.stopPropagation(); setCaptionDraft(media.caption || ''); setEditingCaption(true); }}><Pencil className="h-3.5 w-3.5" /></button>
+                </div>
+              )}
+              <MediaReactions tripId={tripId} mediaId={media.id} />
+              {albums.length > 0 && (
+                <select aria-label="Album" className="input w-48 h-9 text-sm mt-2" value={currentAlbumId} onClick={(e) => e.stopPropagation()} onChange={(e) => onAssignAlbum?.(media.id, e.target.value || null)}>
+                  <option value="">No album</option>
+                  {albums.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              )}
               <div className="flex flex-wrap items-center gap-3 mt-2 text-sm text-navy-500">
                 <span className="flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
@@ -574,6 +729,12 @@ function MediaCard({
                 <MessageCircle className="h-4 w-4" />
                 <span>{media.commentsCount}</span>
               </Button>
+              <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); onDownload?.(media.id); }} aria-label="Download">
+                <Download className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); onShare?.(media.id); }} aria-label="Share">
+                <Share2 className="h-4 w-4" />
+              </Button>
               <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); onDelete(media.id); }} aria-label="Delete">
                 <Trash2 className="h-4 w-4 text-red-500" />
               </Button>
@@ -596,6 +757,46 @@ function MediaCard({
   );
 }
 
+const REACTION_CHOICES = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
+
+function MediaReactions({ tripId, mediaId }: { tripId: string; mediaId: string }) {
+  const queryClient = useQueryClient();
+  const { data: reactions } = useQuery({
+    queryKey: ['media', 'reactions', tripId, mediaId],
+    queryFn: () => mediaApi.getReactions(tripId, mediaId),
+    enabled: !!tripId && !!mediaId,
+  });
+  const toggleMutation = useMutation({
+    mutationFn: (emoji: string) => mediaApi.toggleReaction(tripId, mediaId, emoji),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['media', 'reactions', tripId, mediaId] }),
+    onError: () => toast.error('Failed to update reaction'),
+  });
+  const byEmoji = new Map((reactions ?? []).map((r) => [r.emoji, r]));
+  return (
+    <div className="flex flex-wrap items-center gap-1 mt-2" aria-label="Reactions">
+      {REACTION_CHOICES.map((emoji) => {
+        const r = byEmoji.get(emoji);
+        const count = r?.count ?? 0;
+        const active = !!r?.userReacted;
+        return (
+          <button
+            key={emoji}
+            type="button"
+            aria-label={`React with ${emoji}`}
+            aria-pressed={active}
+            disabled={toggleMutation.isPending}
+            onClick={(e) => { e.stopPropagation(); toggleMutation.mutate(emoji); }}
+            className={cn('inline-flex items-center gap-1 px-2 py-1 rounded-full text-sm border transition-colors', active ? 'bg-primary-50 border-primary-300' : 'bg-white border-navy-200 hover:border-primary-300')}
+          >
+            <span aria-hidden="true">{emoji}</span>
+            {count > 0 && <span className="text-xs text-navy-600">{count}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface MediaCommentsProps {
   tripId: string;
   mediaId: string;
@@ -605,10 +806,21 @@ interface MediaCommentsProps {
 }
 
 function MediaComments({ tripId, mediaId, commentInput, onCommentInputChange, onAddComment }: MediaCommentsProps) {
+  const queryClient = useQueryClient();
   const { data: commentsData, isLoading } = useQuery({
     queryKey: ['media', 'comments', tripId, mediaId],
     queryFn: () => mediaApi.getComments(tripId, mediaId),
     enabled: true,
+  });
+
+  const deleteCommentMutation = useMutation({
+    mutationFn: (commentId: string) => mediaApi.deleteComment(tripId, mediaId, commentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['media', 'comments', tripId, mediaId] });
+      queryClient.invalidateQueries({ queryKey: ['media', 'list', tripId] });
+      toast.success('Comment deleted');
+    },
+    onError: () => toast.error('Failed to delete comment'),
   });
 
   return (
@@ -632,6 +844,9 @@ function MediaComments({ tripId, mediaId, commentInput, onCommentInputChange, on
                 <p className="text-navy-700">{comment.content}</p>
                 <p className="text-xs text-navy-500">{formatDateTime(comment.createdAt)}</p>
               </div>
+              <button type="button" aria-label="Delete comment" className="text-red-500 hover:text-red-700 shrink-0" disabled={deleteCommentMutation.isPending} onClick={() => { if (confirm('Delete this comment?')) deleteCommentMutation.mutate(comment.id); }}>
+                <Trash2 className="h-4 w-4" />
+              </button>
             </div>
           ))}
           {commentsData?.content.length === 0 && (
@@ -663,19 +878,18 @@ interface MediaViewerProps {
 function MediaViewer({ media, mediaList, onClose }: MediaViewerProps) {
   const [currentIndex, setCurrentIndex] = useState(mediaList.findIndex(m => m.id === media.id));
 
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowLeft') goPrevious();
-    if (e.key === 'ArrowRight') goNext();
-    if (e.key === 'Escape') onClose();
-  };
-
-  useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
   const goNext = () => setCurrentIndex((prev) => (prev + 1) % mediaList.length);
   const goPrevious = () => setCurrentIndex((prev) => (prev - 1 + mediaList.length) % mediaList.length);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') setCurrentIndex((prev) => (prev - 1 + mediaList.length) % mediaList.length);
+      if (e.key === 'ArrowRight') setCurrentIndex((prev) => (prev + 1) % mediaList.length);
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mediaList.length, onClose]);
 
   if (currentIndex < 0 || currentIndex >= mediaList.length) {
     return null;

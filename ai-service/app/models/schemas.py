@@ -1,37 +1,37 @@
+from datetime import date
+from typing import Any
+
 from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
-from datetime import date, time
-from enum import Enum
 
 
 class TripPlannerRequest(BaseModel):
     destination: str
-    start_location: Optional[str] = None
+    start_location: str | None = None
     start_date: date
     end_date: date
     adults: int = Field(ge=1)
-    children: int = Field(ge=0)
+    children: int = Field(default=0, ge=0)
     elderly: int = Field(ge=0, default=0)
     families_count: int = Field(ge=1, default=1)
     budget_minor: int = Field(ge=0)
     currency: str = "INR"
-    accommodation_preference: Optional[str] = None
-    transportation_preference: Optional[str] = None
-    food_preference: Optional[str] = None
-    activity_style: Optional[str] = "balanced"
-    interests: List[str] = []
-    daily_schedule_preference: Optional[str] = None
-    special_requirements: Optional[str] = None
+    accommodation_preference: str | None = None
+    transportation_preference: str | None = None
+    food_preference: str | None = None
+    activity_style: str | None = "balanced"
+    interests: list[str] = []
+    daily_schedule_preference: str | None = None
+    special_requirements: str | None = None
 
 
 class ItineraryActivity(BaseModel):
     title: str
     description: str
     location: str
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
-    start_time: Optional[str] = None
-    end_time: Optional[str] = None
+    latitude: float | None = None
+    longitude: float | None = None
+    start_time: str | None = None
+    end_time: str | None = None
     estimated_cost_minor: int = 0
     category: str = "Sightseeing"
     priority: int = 2
@@ -43,20 +43,20 @@ class ItineraryDay(BaseModel):
     day_number: int
     date: str
     title: str
-    notes: Optional[str] = None
-    activities: List[ItineraryActivity]
+    notes: str | None = None
+    activities: list[ItineraryActivity]
     estimated_daily_cost_minor: int = 0
 
 
 class TripPlannerResponse(BaseModel):
     title: str
     description: str
-    days: List[ItineraryDay]
+    days: list[ItineraryDay]
     estimated_total_cost_minor: int
-    budget_breakdown: Dict[str, int]
-    packing_checklist: List[str]
-    travel_reminders: List[str]
-    alternative_activities: List[Dict[str, Any]]
+    budget_breakdown: dict[str, int]
+    packing_checklist: list[str]
+    travel_reminders: list[str]
+    alternative_activities: list[dict[str, Any]]
 
 
 class CopilotMessage(BaseModel):
@@ -68,18 +68,18 @@ class CopilotRequest(BaseModel):
     trip_id: str
     user_id: str
     message: str
-    conversation_history: List[CopilotMessage] = []
+    conversation_history: list[CopilotMessage] = []
 
 
 class CopilotResponse(BaseModel):
     response: str
-    tool_calls: List[Dict[str, Any]] = []
-    recommendations: List[Dict[str, Any]] = []
+    tool_calls: list[dict[str, Any]] = []
+    recommendations: list[dict[str, Any]] = []
 
 
 class SavingsAnalysisRequest(BaseModel):
     trip_id: str
-    expenses: List[Dict[str, Any]]
+    expenses: list[dict[str, Any]]
     budget_minor: int
     currency: str
     days_elapsed: int
@@ -90,45 +90,45 @@ class SavingsRecommendation(BaseModel):
     type: str = "SAVINGS"
     title: str
     description: str
-    impact_estimate_minor: Optional[int] = None
-    category: Optional[str] = None
+    impact_estimate_minor: int | None = None
+    category: str | None = None
 
 
 class SavingsAnalysisResponse(BaseModel):
-    recommendations: List[SavingsRecommendation]
-    budget_status: Dict[str, Any]
+    recommendations: list[SavingsRecommendation]
+    budget_status: dict[str, Any]
 
 
 class OptimizationRequest(BaseModel):
     trip_id: str
-    current_itinerary: List[Dict[str, Any]]
-    completed_activities: List[str]
+    current_itinerary: list[dict[str, Any]]
+    completed_activities: list[str]
     remaining_days: int
     remaining_budget_minor: int
-    preferences: Dict[str, Any]
-    weather_info: Optional[Dict[str, Any]] = None
+    preferences: dict[str, Any]
+    weather_info: dict[str, Any] | None = None
 
 
 class OptimizedActivity(BaseModel):
     day_number: int
     date: str
-    activities: List[ItineraryActivity]
-    notes: Optional[str] = None
+    activities: list[ItineraryActivity]
+    notes: str | None = None
 
 
 class OptimizationResponse(BaseModel):
-    optimized_itinerary: List[OptimizedActivity]
-    changes_summary: List[str]
+    optimized_itinerary: list[OptimizedActivity]
+    changes_summary: list[str]
     estimated_cost_change_minor: int
 
 
 class ExperienceOptimizationRequest(BaseModel):
     trip_id: str
     time_available_hours: float
-    group_preferences: List[str]
+    group_preferences: list[str]
     budget_remaining_minor: int
-    current_location: Optional[str] = None
-    weather: Optional[str] = None
+    current_location: str | None = None
+    weather: str | None = None
     energy_level: str = "medium"
 
 
@@ -142,10 +142,10 @@ class ExperienceRecommendation(BaseModel):
 
 
 class ExperienceOptimizationResponse(BaseModel):
-    recommendations: List[ExperienceRecommendation]
+    recommendations: list[ExperienceRecommendation]
 
 
 class ToolCall(BaseModel):
     name: str
-    arguments: Dict[str, Any]
-    result: Optional[Any] = None
+    arguments: dict[str, Any]
+    result: Any | None = None

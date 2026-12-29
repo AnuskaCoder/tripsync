@@ -15,8 +15,15 @@ import com.tripsync.expense.ExpenseCategory;
 import com.tripsync.expense.ExpenseRepository;
 import com.tripsync.family.Family;
 import com.tripsync.family.FamilyRepository;
+import com.tripsync.settlement.SettlementEngine;
+import com.tripsync.settlement.SettlementService;
+import com.tripsync.trip.ActivityProgress;
+import com.tripsync.trip.ActivityProgressRepository;
+import com.tripsync.trip.ActivityStatus;
 import com.tripsync.trip.ItineraryActivity;
+import com.tripsync.trip.ItineraryActivityRepository;
 import com.tripsync.trip.ItineraryDay;
+import com.tripsync.trip.ItineraryDayRepository;
 import com.tripsync.trip.Trip;
 import com.tripsync.trip.TripItinerary;
 import com.tripsync.trip.TripItineraryRepository;
@@ -52,6 +59,10 @@ public class AiCopilotService {
     private final AiRecommendationRepository recommendationRepository;
     private final AiConversationRepository conversationRepository;
     private final UserRepository userRepository;
+    private final ItineraryDayRepository dayRepository;
+    private final ItineraryActivityRepository activityRepository;
+    private final ActivityProgressRepository progressRepository;
+    private final SettlementService settlementService;
     private final ObjectMapper objectMapper;
 
     public AiCopilotService(AiProviderFactory providerFactory, TripRepository tripRepository,
@@ -60,6 +71,8 @@ public class AiCopilotService {
                             TripPreferencesRepository preferencesRepository,
                             AiRecommendationRepository recommendationRepository,
                             AiConversationRepository conversationRepository, UserRepository userRepository,
+                            ItineraryDayRepository dayRepository, ItineraryActivityRepository activityRepository,
+                            ActivityProgressRepository progressRepository, SettlementService settlementService,
                             ObjectMapper objectMapper) {
         this.providerFactory = providerFactory;
         this.tripRepository = tripRepository;
@@ -71,6 +84,10 @@ public class AiCopilotService {
         this.recommendationRepository = recommendationRepository;
         this.conversationRepository = conversationRepository;
         this.userRepository = userRepository;
+        this.dayRepository = dayRepository;
+        this.activityRepository = activityRepository;
+        this.progressRepository = progressRepository;
+        this.settlementService = settlementService;
         this.objectMapper = objectMapper;
     }
 
@@ -116,11 +133,16 @@ public class AiCopilotService {
         String content = response.choices().get(0).message().content();
         JsonNode json = parseJson(content);
 
+        itineraryRepository.findActiveByTripId(tripId).ifPresent(prev -> {
+            prev.setActive(false);
+            itineraryRepository.save(prev);
+        });
+
         TripItinerary itinerary = TripItinerary.builder()
                 .trip(trip)
                 .version(getNextVersion(tripId))
-                .title(json.get("title").asText())
-                .description(json.get("description").asText())
+                .title(text(json, "title", trip.getTitle()))
+                .description(text(json, "description", ""))
                 .isActive(true)
                 .aiGenerated(true)
                 .generatedBy(userRepository.findById(userId)
@@ -135,33 +157,35 @@ public class AiCopilotService {
             for (JsonNode dayNode : json.get("days")) {
                 ItineraryDay day = ItineraryDay.builder()
                         .itinerary(itinerary)
-                        .dayNumber(dayNode.get("dayNumber").asInt())
-                        .date(java.time.LocalDate.parse(dayNode.get("date").asText()))
-                        .notes(dayNode.get("notes").asText())
+                        .dayNumber(dayNode.has("dayNumber") ? dayNode.get("dayNumber").asInt() : dayOrder + 1)
+                        .date(dayNode.has("date") ? java.time.LocalDate.parse(dayNode.get("date").asText()) : trip.getStartDate())
+                        .notes(text(dayNode, "notes", null))
                         .build();
                 day = saveDay(day);
+                itinerary.getDays().add(day);
 
                 if (dayNode.has("activities")) {
                     int actOrder = 0;
                     for (JsonNode actNode : dayNode.get("activities")) {
                         ItineraryActivity activity = ItineraryActivity.builder()
                                 .day(day)
-                                .title(actNode.get("title").asText())
-                                .description(actNode.get("description").asText())
+                                .title(text(actNode, "title", "Untitled activity"))
+                                .description(text(actNode, "description", null))
                                 .location(actNode.has("location") ? actNode.get("location").asText() : null)
                                 .latitude(actNode.has("latitude")
                                         ? java.math.BigDecimal.valueOf(actNode.get("latitude").asDouble()) : null)
                                 .longitude(actNode.has("longitude")
                                         ? java.math.BigDecimal.valueOf(actNode.get("longitude").asDouble()) : null)
-                                .startTime(actNode.has("startTime") ? java.time.LocalTime.parse(actNode.get("startTime").asText()) : null)
-                                .endTime(actNode.has("endTime") ? java.time.LocalTime.parse(actNode.get("endTime").asText()) : null)
+                                .startTime(actNode.has("startTime") && !actNode.get("startTime").isNull() ? java.time.LocalTime.parse(actNode.get("startTime").asText()) : null)
+                                .endTime(actNode.has("endTime") && !actNode.get("endTime").isNull() ? java.time.LocalTime.parse(actNode.get("endTime").asText()) : null)
                                 .estimatedCostMinor(actNode.has("estimatedCostMinor") ? actNode.get("estimatedCostMinor").asLong() : null)
                                 .category(actNode.has("category") ? actNode.get("category").asText() : null)
                                 .priority(actNode.has("priority") ? actNode.get("priority").asInt() : 1)
                                 .orderIndex(actOrder++)
                                 .isFlexible(actNode.has("isFlexible") ? actNode.get("isFlexible").asBoolean() : true)
                                 .build();
-                        saveActivity(activity);
+                        activity = saveActivity(activity);
+                        day.getActivities().add(activity);
                     }
                 }
                 dayOrder++;
@@ -307,19 +331,50 @@ public class AiCopilotService {
         
         messages.add(new ChatMessage("user", message, null, null, null));
 
-        // Get AI response
+        // Get AI response with authoritative tool-calling (max 2 tool rounds).
+        // The LLM must never invent balances/totals: financial answers come from backend tools.
         AiProvider provider = providerFactory.getDefaultProvider();
+        List<FunctionDefinition> tools = copilotTools();
         ChatCompletionResponse response = provider.chatCompletion(new ChatCompletionRequest(
-                messages,
-                null,
-                0.7,
-                2000,
-                1.0,
-                null,
-                null
+                messages, null, 0.7, 2000, 1.0, tools, null
         ));
 
-        String aiResponse = response.choices().get(0).message().content();
+        for (int round = 0; round < 2; round++) {
+            var choice = response.choices() != null && !response.choices().isEmpty() ? response.choices().get(0) : null;
+            if (choice == null || choice.message() == null) break;
+            List<FunctionCall> calls = choice.message().functionCalls();
+            if (calls == null || calls.isEmpty()) break;
+            List<Map<String, Object>> results = new ArrayList<>();
+            for (FunctionCall call : calls) {
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("tool", call.name());
+                try {
+                    entry.put("result", objectMapper.readValue(executeTool(call.name(), tripId, userId, trip), Map.class));
+                } catch (Exception e) {
+                    entry.put("error", e.getMessage());
+                }
+                results.add(entry);
+            }
+            String resultsJson;
+            try {
+                resultsJson = objectMapper.writeValueAsString(results);
+            } catch (Exception e) {
+                resultsJson = results.toString();
+            }
+            messages.add(new ChatMessage("user",
+                    "Authoritative tool results from the TripSync backend (use ONLY these numbers; do not invent or alter financials):\n" + resultsJson,
+                    null, null, null));
+            response = provider.chatCompletion(new ChatCompletionRequest(
+                    messages, null, 0.7, 2000, 1.0, null, null
+            ));
+        }
+
+        String aiResponse = response.choices() != null && !response.choices().isEmpty()
+                && response.choices().get(0).message() != null
+                ? response.choices().get(0).message().content() : null;
+        if (aiResponse == null || aiResponse.isBlank()) {
+            aiResponse = "I couldn't generate a response. Please try again.";
+        }
 
         // Update conversation history
         List<Map<String, String>> newHistory = new ArrayList<>();
@@ -434,12 +489,126 @@ public class AiCopilotService {
     }
 
     private ItineraryDay saveDay(ItineraryDay day) {
-        // This would need a day repository - for now using itinerary cascade
-        return day;
+        return dayRepository.save(day);
     }
 
     private ItineraryActivity saveActivity(ItineraryActivity activity) {
-        return activity;
+        return activityRepository.save(activity);
+    }
+
+    private String text(JsonNode node, String field, String fallback) {
+        JsonNode v = node == null ? null : node.get(field);
+        return (v == null || v.isNull()) ? fallback : v.asText(fallback);
+    }
+
+    private List<FunctionDefinition> copilotTools() {
+        Map<String, Object> emptyParams = Map.of(
+                "type", "object",
+                "properties", Map.of(),
+                "required", List.of());
+        return List.of(
+                new FunctionDefinition("get_trip_balances",
+                        "Get authoritative per-participant balances and settlement suggestions for this trip. Use for who-owes-whom questions.",
+                        emptyParams),
+                new FunctionDefinition("get_recent_expenses",
+                        "Get the most recent confirmed expenses for this trip with amounts, payer and category.",
+                        emptyParams),
+                new FunctionDefinition("get_itinerary_progress",
+                        "Get itinerary completion progress (planned/in-progress/completed/skipped/delayed counts) for the active itinerary.",
+                        emptyParams),
+                new FunctionDefinition("get_budget_status",
+                        "Get estimated budget, confirmed spend so far, remaining amount and percentage used.",
+                        emptyParams));
+    }
+
+    private String executeTool(String name, UUID tripId, UUID userId, Trip trip) throws Exception {
+        Map<String, Object> out = new LinkedHashMap<>();
+        switch (name) {
+            case "get_trip_balances" -> {
+                SettlementEngine.SettlementResult result = settlementService.getBalances(tripId, userId);
+                List<Map<String, Object>> balances = new ArrayList<>();
+                for (SettlementEngine.ParticipantBalance b : result.getBalances()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("userId", String.valueOf(b.getUserId()));
+                    m.put("name", b.getUser() != null ? b.getUser().getFullName() : (b.getFamilyName() != null ? b.getFamilyName() : "unknown"));
+                    m.put("isFamily", b.isFamily());
+                    m.put("totalPaidMinor", b.getTotalPaidMinor());
+                    m.put("totalShareMinor", b.getTotalShareMinor());
+                    m.put("balanceMinor", b.getBalanceMinor());
+                    balances.add(m);
+                }
+                List<Map<String, Object>> suggestions = new ArrayList<>();
+                for (SettlementEngine.SettlementSuggestion s : result.getSuggestions()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("from", s.getFrom().getUser() != null ? s.getFrom().getUser().getFullName() : "unknown");
+                    m.put("to", s.getTo().getUser() != null ? s.getTo().getUser().getFullName() : "unknown");
+                    m.put("amountMinor", s.getAmountMinor());
+                    suggestions.add(m);
+                }
+                out.put("balances", balances);
+                out.put("suggestions", suggestions);
+            }
+            case "get_recent_expenses" -> {
+                List<Expense> recent = expenseRepository.findRecentByTripId(
+                        tripId, org.springframework.data.domain.PageRequest.of(0, 10)).getContent();
+                List<Map<String, Object>> items = new ArrayList<>();
+                for (Expense e : recent) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("title", e.getTitle());
+                    m.put("amountMinor", e.getAmountMinor());
+                    m.put("currency", e.getCurrency());
+                    m.put("category", e.getCategory() != null ? e.getCategory().getName() : null);
+                    m.put("paidBy", e.getPaidBy() != null ? e.getPaidBy().getFullName() : null);
+                    m.put("expenseDate", e.getExpenseDate() != null ? e.getExpenseDate().toString() : null);
+                    items.add(m);
+                }
+                out.put("recentExpenses", items);
+            }
+            case "get_itinerary_progress" -> {
+                TripItinerary active = itineraryRepository.findActiveByTripId(tripId).orElse(null);
+                Map<String, Long> counts = new LinkedHashMap<>();
+                for (ActivityStatus s : ActivityStatus.values()) counts.put(s.name(), 0L);
+                long total = 0;
+                if (active != null) {
+                    List<UUID> activityIds = new ArrayList<>();
+                    for (ItineraryDay d : dayRepository.findByItineraryIdOrderByDayNumberAsc(active.getId())) {
+                        for (ItineraryActivity a : activityRepository.findByDayIdOrderByOrderIndexAsc(d.getId())) {
+                            activityIds.add(a.getId());
+                        }
+                    }
+                    total = activityIds.size();
+                    if (!activityIds.isEmpty()) {
+                        Map<UUID, ActivityStatus> derived = new HashMap<>();
+                        Map<ActivityStatus, Integer> precedence = Map.of(ActivityStatus.COMPLETED, 4,
+                                ActivityStatus.SKIPPED, 3, ActivityStatus.DELAYED, 2, ActivityStatus.IN_PROGRESS, 1, ActivityStatus.PLANNED, 0);
+                        for (ActivityProgress p : progressRepository.findByActivityIdIn(activityIds)) {
+                            ActivityStatus cur = derived.get(p.getActivity().getId());
+                            if (cur == null || precedence.get(p.getStatus()) > precedence.get(cur)) {
+                                derived.put(p.getActivity().getId(), p.getStatus());
+                            }
+                        }
+                        for (UUID id : activityIds) {
+                            ActivityStatus s = derived.getOrDefault(id, ActivityStatus.PLANNED);
+                            counts.merge(s.name(), 1L, Long::sum);
+                        }
+                    }
+                }
+                out.put("itineraryId", active != null ? String.valueOf(active.getId()) : null);
+                out.put("totalActivities", total);
+                out.put("counts", counts);
+            }
+            case "get_budget_status" -> {
+                long spent = expenseRepository.findConfirmedByTripId(tripId).stream()
+                        .mapToLong(e -> e.getAmountMinor() != null ? e.getAmountMinor() : 0L).sum();
+                Long budget = trip.getEstimatedBudgetMinor();
+                out.put("estimatedBudgetMinor", budget);
+                out.put("confirmedSpentMinor", spent);
+                out.put("remainingMinor", budget != null ? budget - spent : null);
+                out.put("budgetUsedPercentage", budget != null && budget > 0 ? Math.min(100, (int) (spent * 100 / budget)) : null);
+            }
+            default -> out.put("error", "Unknown tool: " + name);
+        }
+        return objectMapper.writeValueAsString(out);
     }
 
     // ============================================

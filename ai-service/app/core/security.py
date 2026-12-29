@@ -1,6 +1,7 @@
-from fastapi import HTTPException, Security, Depends
+
+from fastapi import Depends, HTTPException, Security
 from fastapi.security import APIKeyHeader
-from typing import Optional
+
 from app.core.config import get_settings
 
 settings = get_settings()

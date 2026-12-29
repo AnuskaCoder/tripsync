@@ -55,13 +55,15 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        // TODO: Implement password reset email
+        authService.forgotPassword(request.getEmail());
         return ResponseEntity.ok(ApiResponse.success(null, "If the email exists, a reset link will be sent"));
     }
 
     @PostMapping("/reset-password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
-        // TODO: Implement password reset with token
+        String newPassword = request.getPassword() != null && !request.getPassword().isBlank()
+                ? request.getPassword() : request.getNewPassword();
+        authService.resetPassword(request.getToken(), newPassword);
         return ResponseEntity.ok(ApiResponse.success(null, "Password reset successful"));
     }
 }

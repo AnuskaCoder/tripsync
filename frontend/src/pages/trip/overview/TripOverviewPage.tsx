@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { MapPin, Calendar, DollarSign, Users, TrendingUp, Clock, AlertTriangle, Plus, MoreVertical, Edit, Trash2 } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { MapPin, DollarSign, Users, TrendingUp, Clock, AlertTriangle, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -12,23 +12,22 @@ export function TripOverviewPage() {
   const [trip, setTrip] = useState<TripDashboardSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    if (tripId) {
-      loadTrip();
-    }
-  }, [tripId]);
-
-  const loadTrip = async () => {
+  const loadTrip = useCallback(async () => {
+    if (!tripId) return;
     try {
       setIsLoading(true);
-      const data = await tripApi.getTripDashboard(tripId!);
+      const data = await tripApi.getTripDashboard(tripId);
       setTrip(data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load trip');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [tripId]);
+
+  useEffect(() => {
+    loadTrip();
+  }, [loadTrip]);
 
   if (isLoading) {
     return (

@@ -48,6 +48,8 @@ public class TripService {
     private final SettlementRepository settlementRepository;
     private final PaymentRepository paymentRepository;
     private final TripItineraryRepository itineraryRepository;
+    private final TripAnnouncementRepository announcementRepository;
+    private final com.tripsync.notification.NotificationService notificationService;
 
     @Transactional
     public TripResponse createTrip(UUID creatorId, TripCreateRequest request) {
@@ -69,6 +71,14 @@ public class TripService {
                 .build();
 
         trip = tripRepository.save(trip);
+        if (participantRepository.findByTripIdAndUserId(trip.getId(), creatorId).isEmpty()) {
+            participantRepository.save(TripParticipant.builder()
+                    .trip(trip)
+                    .user(creator)
+                    .role(ParticipantRole.CREATOR)
+                    .isActive(true)
+                    .build());
+        }
         log.info("Trip created: {} by user: {}", trip.getId(), creatorId);
         return TripResponse.from(trip);
     }
@@ -139,6 +149,142 @@ public class TripService {
         trip.setStatus(status);
         trip = tripRepository.save(trip);
         return TripResponse.from(trip);
+    }
+
+    public record AnnouncementRequest(String title, String message) {}
+
+    public record AnnouncementView(UUID id, UUID tripId, UUID authorId, String authorName,
+                                   String title, String message, OffsetDateTime createdAt) {}
+
+    public record ShareRequest(Boolean enabled) {}
+
+    public record ShareView(boolean enabled, String shareToken) {}
+
+    public record PublicTripView(UUID id, String title, String destination, LocalDate startDate,
+                                 LocalDate endDate, String currency, String status,
+                                 long participantCount) {}
+
+    private AnnouncementView toAnnouncementView(TripAnnouncement a) {
+        return new AnnouncementView(a.getId(), a.getTrip() != null ? a.getTrip().getId() : null,
+                a.getAuthor() != null ? a.getAuthor().getId() : null,
+                a.getAuthor() != null ? a.getAuthor().getFullName() : null,
+                a.getTitle(), a.getMessage(), a.getCreatedAt());
+    }
+
+    @Transactional
+    public TripResponse duplicateTrip(UUID tripId, UUID userId) {
+        Trip source = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(source, userId);
+
+        User currentUser = userRepository.findById(userId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.USER_NOT_FOUND));
+
+        Trip copy = Trip.builder()
+                .creator(currentUser)
+                .title(source.getTitle() + " (copy)")
+                .description(source.getDescription())
+                .destination(source.getDestination())
+                .startDate(source.getStartDate())
+                .endDate(source.getEndDate())
+                .currency(source.getCurrency())
+                .estimatedBudgetMinor(source.getEstimatedBudgetMinor())
+                .status(TripStatus.DRAFT)
+                .coverImageUrl(source.getCoverImageUrl())
+                .timezone(source.getTimezone())
+                .build();
+        copy = tripRepository.save(copy);
+
+        participantRepository.save(TripParticipant.builder()
+                .trip(copy).user(currentUser).role(ParticipantRole.CREATOR).isActive(true).build());
+
+        for (TripParticipant p : participantRepository.findActiveByTripId(tripId)) {
+            if (p.getUser().getId().equals(userId) || p.getUser().getId().equals(source.getCreator().getId())) continue;
+            participantRepository.save(TripParticipant.builder()
+                    .trip(copy).user(p.getUser()).role(p.getRole()).isActive(true).build());
+        }
+        // Preserve original creator as organizer when duplicator is someone else
+        if (!source.getCreator().getId().equals(userId)) {
+            participantRepository.save(TripParticipant.builder()
+                    .trip(copy).user(source.getCreator()).role(ParticipantRole.ORGANIZER).isActive(true).build());
+        }
+
+        for (Family family : familyRepository.findByTripId(tripId)) {
+            Family newFamily = Family.builder()
+                    .trip(copy).name(family.getName()).representative(family.getRepresentative()).build();
+            newFamily = familyRepository.save(newFamily);
+            for (com.tripsync.family.FamilyMember member : familyMemberRepository.findByFamilyId(family.getId())) {
+                familyMemberRepository.save(com.tripsync.family.FamilyMember.builder()
+                        .family(newFamily).user(member.getUser()).relation(member.getRelation())
+                        .isAdult(member.isAdult()).expenseWeight(member.getExpenseWeight()).build());
+            }
+        }
+
+        log.info("Trip duplicated: {} -> {} by user {}", tripId, copy.getId(), userId);
+        return TripResponse.from(copy);
+    }
+
+    @Transactional
+    public TripResponse cancelTrip(UUID tripId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripOrganizerAccess(trip, userId);
+        trip.setStatus(TripStatus.CANCELLED);
+        trip = tripRepository.save(trip);
+        notificationService.notifyTripMembers(trip, userId,
+                com.tripsync.notification.NotificationType.TRIP_ANNOUNCEMENT,
+                "Trip cancelled", "The trip \"" + trip.getTitle() + "\" has been cancelled.", tripId);
+        log.info("Trip cancelled: {} by user {}", tripId, userId);
+        return TripResponse.from(trip);
+    }
+
+    public PageResponse<AnnouncementView> getAnnouncements(UUID tripId, UUID userId, Pageable pageable) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        return PageResponse.of(announcementRepository
+                .findByTripIdOrderByCreatedAtDesc(tripId, pageable).map(this::toAnnouncementView));
+    }
+
+    @Transactional
+    public AnnouncementView createAnnouncement(UUID tripId, UUID userId, AnnouncementRequest request) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripOrganizerAccess(trip, userId);
+        if (request.title() == null || request.title().isBlank() || request.message() == null || request.message().isBlank()) {
+            throw new TripSyncException(ErrorCode.INVALID_INPUT, "Announcement title and message are required");
+        }
+        User author = userRepository.findById(userId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.USER_NOT_FOUND));
+        TripAnnouncement a = announcementRepository.save(TripAnnouncement.builder()
+                .trip(trip).author(author).title(request.title()).message(request.message()).build());
+        notificationService.notifyTripMembers(trip, userId,
+                com.tripsync.notification.NotificationType.TRIP_ANNOUNCEMENT,
+                request.title(), request.message(), a.getId());
+        return toAnnouncementView(a);
+    }
+
+    @Transactional
+    public ShareView updateShare(UUID tripId, UUID userId, ShareRequest request) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripOrganizerAccess(trip, userId);
+        boolean enabled = request.enabled() != null && request.enabled();
+        trip.setShareEnabled(enabled);
+        if (enabled && (trip.getShareToken() == null || trip.getShareToken().isBlank())) {
+            trip.setShareToken(UUID.randomUUID().toString());
+        }
+        tripRepository.save(trip);
+        return new ShareView(trip.isShareEnabled(), trip.getShareToken());
+    }
+
+    public PublicTripView getPublicTrip(String token) {
+        Trip trip = tripRepository.findByShareTokenAndShareEnabledTrue(token)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Public trip link not found or disabled"));
+        long participants = participantRepository.findActiveByTripId(trip.getId()).size();
+        return new PublicTripView(trip.getId(), trip.getTitle(), trip.getDestination(),
+                trip.getStartDate(), trip.getEndDate(), trip.getCurrency(),
+                trip.getStatus() != null ? trip.getStatus().name() : null, participants);
     }
 
     private void validateDates(LocalDate startDate, LocalDate endDate) {

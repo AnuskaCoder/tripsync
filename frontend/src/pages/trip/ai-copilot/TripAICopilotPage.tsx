@@ -1,12 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Bot, Send, Loader2, Sparkles, Lightbulb, TrendingDown, TrendingUp, AlertTriangle, Mic, X, Copy, ThumbsUp, ThumbsDown, RefreshCw, Settings, Plus, Trash2, CheckCircle, Users } from 'lucide-react';
+import { Bot, Send, Loader2, Sparkles, Lightbulb, TrendingDown, AlertTriangle, X, Copy, ThumbsUp, ThumbsDown, RefreshCw, Settings, Plus, CheckCircle, History } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { formatCurrency, cn } from '@/utils/cn';
 import { aiApi } from '@/services/aiApi';
-import type { AiRecommendation, AiConversation, AiMessage, AiChatResponse, TripItinerary, TripPreferences } from '@/types';
+import type { AiRecommendation, AiConversation, AiMessage } from '@/types';
 import { useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, Button, Input, Label, Textarea, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, Button } from '@/components/ui';
+
+type ApiErrorLike = { response?: { data?: { message?: string } }; message?: string };
 
 const quickActions = [
   { label: 'Daily budget status', icon: TrendingDown },
@@ -43,6 +45,7 @@ export function TripAICopilotPage() {
   const queryClient = useQueryClient();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showRecommendations, setShowRecommendations] = useState(true);
   const [showItinerary, setShowItinerary] = useState(false);
@@ -51,7 +54,7 @@ export function TripAICopilotPage() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Fetch recommendations
-  const { data: recommendations, isLoading: recsLoading, refetch: refetchRecommendations } = useQuery({
+  const { data: recommendations, isLoading: recsLoading } = useQuery({
     queryKey: ['ai', 'recommendations', tripId],
     queryFn: () => aiApi.getRecommendations(tripId!),
     enabled: !!tripId,
@@ -71,13 +74,6 @@ export function TripAICopilotPage() {
     enabled: !!tripId,
   });
 
-  // Fetch preferences
-  const { data: preferences } = useQuery({
-    queryKey: ['ai', 'preferences', tripId],
-    queryFn: () => aiApi.getPreferences(tripId!),
-    enabled: !!tripId,
-  });
-
   // Chat mutation
   const chatMutation = useMutation({
     mutationFn: ({ message, conversationId }: { message: string; conversationId?: string }) =>
@@ -93,7 +89,7 @@ export function TripAICopilotPage() {
       setActiveConversationId(response.conversationId);
       setIsLoading(false);
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to send message');
       setIsLoading(false);
     },
@@ -106,7 +102,7 @@ export function TripAICopilotPage() {
       queryClient.invalidateQueries({ queryKey: ['ai', 'recommendations', tripId] });
       toast.success('Recommendations generated');
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to generate recommendations');
     },
   });
@@ -118,7 +114,7 @@ export function TripAICopilotPage() {
       queryClient.invalidateQueries({ queryKey: ['ai', 'recommendations', tripId] });
       toast.success('Recommendation applied');
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to apply recommendation');
     },
   });
@@ -130,7 +126,7 @@ export function TripAICopilotPage() {
       queryClient.invalidateQueries({ queryKey: ['ai', 'recommendations', tripId] });
       toast.success('Recommendation dismissed');
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to dismiss recommendation');
     },
   });
@@ -145,7 +141,7 @@ export function TripAICopilotPage() {
       toast.success('Itinerary generated');
       setShowItinerary(false);
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to generate itinerary');
     },
   });
@@ -178,7 +174,16 @@ export function TripAICopilotPage() {
   };
 
   const handleQuickAction = (label: string) => {
-    setInput(label);
+    if (isLoading) return;
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      role: 'user',
+      content: label,
+      timestamp: new Date(),
+    };
+    setMessages((prev) => [...prev, userMessage]);
+    setInput('');
+    setIsLoading(true);
     chatMutation.mutate({ message: label, conversationId: activeConversationId || undefined });
   };
 
@@ -200,7 +205,8 @@ export function TripAICopilotPage() {
       }));
       setMessages(loadedMessages);
       setActiveConversationId(conversation.id);
-    } catch (e) {
+      setShowHistory(false);
+    } catch {
       toast.error('Failed to load conversation');
     }
   };
@@ -239,8 +245,11 @@ export function TripAICopilotPage() {
           <Button variant="ghost" size="icon" onClick={handleGenerateItinerary} disabled={generateItineraryMutation.isPending} aria-label="Generate itinerary">
             <Sparkles className="h-5 w-5" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => refetchRecommendations()} disabled={generateRecsMutation.isPending} aria-label="Generate recommendations">
-            <RefreshCw className="h-5 w-5" />
+          <Button variant="ghost" size="icon" onClick={() => setShowHistory(true)} aria-label="Conversation history">
+            <History className="h-5 w-5" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => generateRecsMutation.mutate()} disabled={generateRecsMutation.isPending} aria-label="Generate recommendations">
+            <RefreshCw className={cn('h-5 w-5', generateRecsMutation.isPending && 'animate-spin')} />
           </Button>
           <Button variant="ghost" size="icon" onClick={() => setShowItinerary(!showItinerary)} aria-label={showItinerary ? 'Hide itinerary' : 'Show itinerary'}>
             {showItinerary ? <X className="h-5 w-5" /> : <Settings className="h-5 w-5" />}
@@ -481,14 +490,14 @@ export function TripAICopilotPage() {
           </div>
         )}
 
-        {/* Conversation History (Mobile) */}
-        {conversations && conversations.length > 0 && (
-          <Dialog open={false} onOpenChange={() => {}}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Conversation History</DialogTitle>
-              </DialogHeader>
-              <div className="space-y-2">
+        {/* Conversation History */}
+        <Dialog open={showHistory} onOpenChange={setShowHistory}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Conversation History</DialogTitle>
+            </DialogHeader>
+            {conversations && conversations.length > 0 ? (
+              <div className="space-y-2 max-h-80 overflow-y-auto">
                 {conversations.map((conv) => (
                   <Button
                     key={conv.id}
@@ -503,9 +512,11 @@ export function TripAICopilotPage() {
                   </Button>
                 ))}
               </div>
-            </DialogContent>
-          </Dialog>
-        )}
+            ) : (
+              <p className="text-sm text-navy-500 py-4 text-center">No saved conversations yet.</p>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

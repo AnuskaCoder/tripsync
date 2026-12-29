@@ -15,7 +15,9 @@ public class ResetPasswordRequest {
     @NotBlank
     private String token;
 
-    @NotBlank
     @Size(min = 8, max = 100)
     private String password;
+
+    @Size(min = 8, max = 100)
+    private String newPassword;
 }

@@ -30,6 +30,14 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final JwtTokenService jwtTokenService;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final org.springframework.beans.factory.ObjectProvider<org.springframework.mail.javamail.JavaMailSender> mailSenderProvider;
+
+    @org.springframework.beans.factory.annotation.Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
+
+    @org.springframework.beans.factory.annotation.Value("${spring.mail.username:}")
+    private String mailFrom;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -81,13 +89,6 @@ public class AuthService {
         RefreshToken storedToken = refreshTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new TripSyncException(ErrorCode.TOKEN_INVALID, "Refresh token not found"));
 
-        if (!storedToken.isValid()) {
-            if (storedToken.isExpired()) {
-                throw new TripSyncException(ErrorCode.TOKEN_EXPIRED, "Refresh token expired");
-            }
-            throw new TripSyncException(ErrorCode.TOKEN_REVOKED, "Refresh token revoked");
-        }
-
         // Check for token reuse (security feature)
         if (storedToken.getReplacedByTokenHash() != null) {
             // Token was already used - potential theft, revoke all user tokens
@@ -96,7 +97,15 @@ public class AuthService {
             throw new TripSyncException(ErrorCode.REFRESH_TOKEN_REUSED, "Refresh token reuse detected");
         }
 
-        User user = storedToken.getUser();
+        if (!storedToken.isValid()) {
+            if (storedToken.isExpired()) {
+                throw new TripSyncException(ErrorCode.TOKEN_EXPIRED, "Refresh token expired");
+            }
+            throw new TripSyncException(ErrorCode.TOKEN_REVOKED, "Refresh token revoked");
+        }
+
+        User user = userRepository.findById(storedToken.getUser().getId())
+                .orElseThrow(() -> new TripSyncException(ErrorCode.USER_NOT_FOUND));
         
         // Generate new tokens
         String newAccessToken = jwtTokenService.generateAccessToken(UserPrincipal.create(user));
@@ -137,6 +146,64 @@ public class AuthService {
     @Transactional
     public void logoutAllDevices(UUID userId) {
         refreshTokenRepository.revokeAllUserTokens(userId, OffsetDateTime.now());
+    }
+
+    @Transactional
+    public void forgotPassword(String email) {
+        // Never reveal whether the account exists.
+        userRepository.findActiveByEmail(email.toLowerCase()).ifPresent(user -> {
+            passwordResetTokenRepository.deleteByUserId(user.getId());
+            String rawToken = UUID.randomUUID().toString() + UUID.randomUUID().toString();
+            PasswordResetToken token = PasswordResetToken.builder()
+                    .user(user)
+                    .tokenHash(hashToken(rawToken))
+                    .expiresAt(OffsetDateTime.now().plusHours(1))
+                    .build();
+            passwordResetTokenRepository.save(token);
+            String base = frontendUrl != null && frontendUrl.contains(",") ? frontendUrl.split(",")[0].trim() : frontendUrl;
+            String link = base + "/reset-password?token=" + rawToken;
+            try {
+                var mailSender = mailSenderProvider.getIfAvailable();
+                if (mailSender == null) {
+                    throw new IllegalStateException("No mail sender configured");
+                }
+                org.springframework.mail.SimpleMailMessage msg = new org.springframework.mail.SimpleMailMessage();
+                if (mailFrom != null && !mailFrom.isBlank()) msg.setFrom(mailFrom);
+                msg.setTo(user.getEmail());
+                msg.setSubject("Reset your TripSync password");
+                msg.setText("Hi " + user.getFullName() + ",\n\nReset your password using this link (valid for 1 hour):\n" + link
+                        + "\n\nIf you did not request this, ignore this email.");
+                mailSender.send(msg);
+            } catch (Exception e) {
+                // SMTP may be unconfigured; token is persisted and the request still succeeds generically.
+                log.warn("Password reset email could not be sent (SMTP may be unconfigured): {}", e.getMessage());
+            }
+        });
+    }
+
+    @Transactional
+    public void resetPassword(String rawToken, String newPassword) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new TripSyncException(ErrorCode.TOKEN_INVALID, "Reset token is required");
+        }
+        if (newPassword == null || newPassword.length() < 8) {
+            throw new TripSyncException(ErrorCode.INVALID_INPUT, "Password must be at least 8 characters");
+        }
+        PasswordResetToken token = passwordResetTokenRepository.findByTokenHash(hashToken(rawToken))
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TOKEN_INVALID, "Reset token is invalid"));
+        if (token.getUsedAt() != null) {
+            throw new TripSyncException(ErrorCode.TOKEN_INVALID, "Reset token has already been used");
+        }
+        if (OffsetDateTime.now().isAfter(token.getExpiresAt())) {
+            throw new TripSyncException(ErrorCode.TOKEN_EXPIRED, "Reset token has expired");
+        }
+        User user = token.getUser();
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        token.setUsedAt(OffsetDateTime.now());
+        passwordResetTokenRepository.save(token);
+        refreshTokenRepository.revokeAllUserTokens(user.getId(), OffsetDateTime.now());
+        log.info("Password reset completed for user {}", user.getId());
     }
 
     public User getUserById(UUID userId) {

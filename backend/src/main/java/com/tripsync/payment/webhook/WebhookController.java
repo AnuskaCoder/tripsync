@@ -1,5 +1,7 @@
 package com.tripsync.payment.webhook;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,15 @@ import java.util.Map;
 public class WebhookController {
 
     private final WebhookProcessor webhookProcessor;
+    private final ObjectMapper objectMapper;
+
+    private String toJson(Map<String, Object> payload) {
+        try {
+            return objectMapper.writeValueAsString(payload);
+        } catch (JsonProcessingException e) {
+            return "{}";
+        }
+    }
 
     @PostMapping("/upi")
     public ResponseEntity<Map<String, String>> handleUpiWebhook(
@@ -31,7 +42,7 @@ public class WebhookController {
                 WebhookProvider.UPI,
                 "UPI_TRANSACTION_UPDATE",
                 externalId,
-                payload.toString(),
+                toJson(payload),
                 signature
         );
 
@@ -57,7 +68,7 @@ public class WebhookController {
                 WebhookProvider.RAZORPAY,
                 eventType != null ? eventType : "UNKNOWN",
                 paymentId != null ? paymentId : "unknown",
-                payload.toString(),
+                toJson(payload),
                 signature
         );
 
@@ -75,7 +86,7 @@ public class WebhookController {
                 WebhookProvider.PHONEPE,
                 "PHONEPE_EVENT",
                 (String) payload.get("transactionId"),
-                payload.toString(),
+                toJson(payload),
                 signature
         );
 
@@ -106,7 +117,7 @@ public class WebhookController {
                 webhookProvider,
                 "GENERIC_EVENT",
                 externalId != null ? externalId : "unknown",
-                payload.toString(),
+                toJson(payload),
                 signature
         );
 

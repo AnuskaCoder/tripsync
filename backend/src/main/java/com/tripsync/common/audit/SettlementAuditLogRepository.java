@@ -24,4 +24,15 @@ public interface SettlementAuditLogRepository extends JpaRepository<SettlementAu
     List<SettlementAuditLog> findByDateRange(
             @Param("start") OffsetDateTime start,
             @Param("end") OffsetDateTime end);
+
+    @Query("""
+            SELECT sal FROM SettlementAuditLog sal
+            LEFT JOIN sal.settlement s
+            LEFT JOIN sal.payment p
+            LEFT JOIN FETCH sal.changedBy
+            WHERE (s IS NOT NULL AND s.trip.id = :tripId)
+               OR (p IS NOT NULL AND p.trip.id = :tripId)
+            ORDER BY sal.changedAt DESC
+            """)
+    List<SettlementAuditLog> findByTripId(@Param("tripId") UUID tripId);
 }

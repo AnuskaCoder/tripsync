@@ -21,6 +21,10 @@ import { TripMemoriesPage } from '@/pages/trip/memories/TripMemoriesPage';
 import { TripAnalyticsPage } from '@/pages/trip/analytics/TripAnalyticsPage';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { NotificationsPage } from '@/pages/notifications/NotificationsPage';
+import { GlobalAnalyticsPage } from '@/pages/dashboard/GlobalAnalyticsPage';
+import { ResetPasswordPage } from '@/pages/public/ResetPasswordPage';
+import { StaticInfoPage } from '@/pages/public/StaticInfoPage';
 
 function App() {
   return (
@@ -32,6 +36,9 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/terms" element={<StaticInfoPage variant="terms" route="terms" />} />
+          <Route path="/privacy" element={<StaticInfoPage variant="privacy" route="privacy" />} />
           <Route path="/invite/:token" element={<InvitationAcceptPage />} />
         </Route>
 
@@ -41,6 +48,8 @@ function App() {
           <Route path="/trips" element={<MyTripsPage />} />
           <Route path="/trips/new" element={<CreateTripPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/analytics" element={<GlobalAnalyticsPage />} />
         </Route>
 
         {/* Trip-specific Routes with Trip Layout */}

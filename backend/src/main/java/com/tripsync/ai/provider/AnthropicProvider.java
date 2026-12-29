@@ -26,13 +26,13 @@ public class AnthropicProvider implements AiProvider {
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
 
-    @Value("${ai.anthropic.api-key:}")
+    @Value("${app.ai.anthropic.api-key:}")
     private String apiKey;
 
-    @Value("${ai.anthropic.base-url:https://api.anthropic.com/v1}")
+    @Value("${app.ai.anthropic.base-url:https://api.anthropic.com/v1}")
     private String baseUrl;
 
-    @Value("${ai.anthropic.default-model:claude-3-5-sonnet-20241022}")
+    @Value("${app.ai.anthropic.default-model:claude-3-5-sonnet-20241022}")
     private String defaultModel;
 
     @Override

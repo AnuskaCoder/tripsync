@@ -41,4 +41,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     List<Trip> findByStatus(TripStatus status);
 
     List<Trip> findByStartDateBetween(LocalDate start, LocalDate end);
+
+    Optional<Trip> findByShareTokenAndShareEnabledTrue(String shareToken);
 }

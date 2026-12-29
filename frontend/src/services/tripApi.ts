@@ -1,11 +1,30 @@
 import { api } from './api';
-import type { 
+import type {
   Trip, TripCreateRequest, TripUpdateRequest, TripSummary, TripDashboardSummary,
-  TripParticipant, ParticipantRole, ParticipantRoleUpdateRequest,
+  TripParticipant, ParticipantRole,
   TripInvitation, InvitationCreateRequest, InvitationAcceptRequest,
   Family, FamilyCreateRequest, FamilyUpdateRequest, FamilyMemberAddRequest,
-  PaginatedResponse, PageResponse
+  PageResponse
 } from '@/types';
+
+export interface TripAnnouncement {
+  id: string;
+  tripId: string;
+  title: string;
+  message: string;
+  createdAt?: string;
+  createdBy?: string;
+  authorId?: string;
+  authorName?: string;
+  [key: string]: unknown;
+}
+
+export interface ShareTripResponse {
+  shareToken: string;
+  shareEnabled?: boolean;
+  // Backend ShareView serialises as { enabled, shareToken }
+  enabled?: boolean;
+}
 
 export const tripApi = {
   // Trips
@@ -107,12 +126,61 @@ export const tripApi = {
     await api.delete(`/v1/trips/${tripId}/families/${familyId}`);
   },
 
-  async addFamilyMember(tripId: string, familyId: string, data: FamilyMemberAddRequest): Promise<any> {
-    const response = await api.post(`/v1/trips/${tripId}/families/${familyId}/members`, data);
+  async addFamilyMember(tripId: string, familyId: string, data: FamilyMemberAddRequest): Promise<Record<string, unknown>> {
+    const response = await api.post<Record<string, unknown>>(`/v1/trips/${tripId}/families/${familyId}/members`, data);
     return response.data;
   },
 
+  async updateFamilyMember(tripId: string, familyId: string, memberUserId: string, data: { relation?: string; isAdult?: boolean; expenseWeight?: number }): Promise<Record<string, unknown>> {
+    const response = await api.patch<Record<string, unknown>>(`/v1/trips/${tripId}/families/${familyId}/members/${memberUserId}`, data);
+    return response.data;
+  },
   async removeFamilyMember(tripId: string, familyId: string, memberUserId: string): Promise<void> {
     await api.delete(`/v1/trips/${tripId}/families/${familyId}/members/${memberUserId}`);
+  },
+  async getFamilySummary(tripId: string, familyId: string): Promise<Record<string, unknown>> {
+    const response = await api.get<Record<string, unknown>>(`/v1/trips/${tripId}/families/${familyId}/summary`);
+    return response.data;
+  },
+  async getFamilySummaries(tripId: string): Promise<Record<string, unknown>[]> {
+    const response = await api.get<Record<string, unknown>[]>(`/v1/trips/${tripId}/families/summaries`);
+    return response.data;
+  },
+
+  async duplicateTrip(tripId: string): Promise<Trip> {
+    const response = await api.post<Trip>(`/v1/trips/${tripId}/duplicate`);
+    return response.data;
+  },
+
+  async cancelTrip(tripId: string): Promise<Trip> {
+    const response = await api.post<Trip>(`/v1/trips/${tripId}/cancel`);
+    return response.data;
+  },
+
+  async getAnnouncements(tripId: string): Promise<TripAnnouncement[]> {
+    const response = await api.get<TripAnnouncement[] | { content?: TripAnnouncement[] }>(`/v1/trips/${tripId}/announcements`);
+    const data = response.data as unknown;
+    if (Array.isArray(data)) return data as TripAnnouncement[];
+    const content = (data as { content?: TripAnnouncement[] })?.content;
+    return Array.isArray(content) ? content : [];
+  },
+
+  async createAnnouncement(tripId: string, data: { title: string; message: string }): Promise<TripAnnouncement> {
+    const response = await api.post<TripAnnouncement>(`/v1/trips/${tripId}/announcements`, data);
+    return response.data;
+  },
+
+  async setShareEnabled(tripId: string, enabled: boolean): Promise<ShareTripResponse> {
+    const response = await api.patch<ShareTripResponse>(`/v1/trips/${tripId}/share`, { enabled });
+    return response.data;
+  },
+
+  async getPublicTrip(token: string): Promise<unknown> {
+    const response = await api.get(`/v1/public/trips/${token}`);
+    return response.data;
+  },
+
+  async leaveTrip(tripId: string): Promise<void> {
+    await api.delete(`/v1/trips/${tripId}/participants/me`);
   },
 };

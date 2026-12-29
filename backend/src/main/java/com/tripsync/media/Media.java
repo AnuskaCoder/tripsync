@@ -72,6 +72,14 @@ public class Media {
     @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "album_id")
+    private MediaAlbum album;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "activity_id")
+    private com.tripsync.trip.ItineraryActivity activity;
+
     // Transient fields for UI
     @Transient
     private Boolean liked = false;
@@ -92,6 +100,8 @@ public class Media {
         public Builder takenAt(OffsetDateTime v) { value.takenAt = v; return this; }
         public Builder latitude(Double v) { value.latitude = v; return this; }
         public Builder longitude(Double v) { value.longitude = v; return this; }
+        public Builder album(MediaAlbum v) { value.album = v; return this; }
+        public Builder activity(com.tripsync.trip.ItineraryActivity v) { value.activity = v; return this; }
         public Media build() { return value; }
     }
 
@@ -129,4 +139,8 @@ public class Media {
     public void setDeletedAt(OffsetDateTime value) { deletedAt = value; }
     public Boolean getLiked() { return liked; }
     public void setLiked(Boolean value) { liked = value; }
+    public MediaAlbum getAlbum() { return album; }
+    public void setAlbum(MediaAlbum value) { album = value; }
+    public com.tripsync.trip.ItineraryActivity getActivity() { return activity; }
+    public void setActivity(com.tripsync.trip.ItineraryActivity value) { activity = value; }
 }

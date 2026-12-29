@@ -41,43 +41,32 @@ public class FamilyResponse {
     }
 
     public static FamilyResponse from(Family family) {
+        return from(family, java.util.List.of());
+    }
+
+    public static FamilyResponse from(Family family, List<FamilyMember> members) {
+        List<FamilyMemberResponse> responses = members == null ? java.util.List.of()
+                : members.stream().map(member -> FamilyMemberResponse.builder()
+                        .id(member.getId())
+                        .familyId(member.getFamily().getId())
+                        .userId(member.getUser().getId())
+                        .user(member.getUser())
+                        .relation(member.getRelation())
+                        .isAdult(member.isAdult())
+                        .expenseWeight(member.getExpenseWeight())
+                        .createdAt(member.getCreatedAt())
+                        .build())
+                .toList();
         return FamilyResponse.builder()
                 .id(family.getId())
                 .tripId(family.getTrip().getId())
                 .name(family.getName())
                 .representativeId(family.getRepresentative().getId())
                 .representative(family.getRepresentative())
-                .memberCount(family.getMembers() != null ? family.getMembers().size() : 0)
+                .memberCount(responses.size())
+                .members(responses)
                 .createdAt(family.getCreatedAt())
                 .updatedAt(family.getUpdatedAt())
                 .build();
-    }
-}
-
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-class FamilyMemberResponse {
-    private UUID id;
-    private UUID familyId;
-    private UUID userId;
-    private User user;
-    private String relation;
-    private Boolean isAdult;
-    private OffsetDateTime createdAt;
-
-    public static Builder builder() { return new Builder(); }
-
-    public static class Builder {
-        private final FamilyMemberResponse value = new FamilyMemberResponse();
-        public Builder id(UUID v) { value.id = v; return this; }
-        public Builder familyId(UUID v) { value.familyId = v; return this; }
-        public Builder userId(UUID v) { value.userId = v; return this; }
-        public Builder user(User v) { value.user = v; return this; }
-        public Builder relation(String v) { value.relation = v; return this; }
-        public Builder isAdult(Boolean v) { value.isAdult = v; return this; }
-        public Builder createdAt(OffsetDateTime v) { value.createdAt = v; return this; }
-        public FamilyMemberResponse build() { return value; }
     }
 }

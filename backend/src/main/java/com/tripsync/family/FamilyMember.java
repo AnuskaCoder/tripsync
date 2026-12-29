@@ -34,6 +34,9 @@ public class FamilyMember {
     @Column(name = "is_adult", nullable = false)
     private boolean isAdult = true;
 
+    @Column(name = "expense_weight", nullable = false)
+    private java.math.BigDecimal expenseWeight = java.math.BigDecimal.ONE;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -43,6 +46,7 @@ public class FamilyMember {
         private final FamilyMember value = new FamilyMember();
         public Builder family(Family v){value.family=v;return this;} public Builder user(User v){value.user=v;return this;}
         public Builder relation(String v){value.relation=v;return this;} public Builder isAdult(boolean v){value.isAdult=v;return this;}
+        public Builder expenseWeight(java.math.BigDecimal v){value.expenseWeight=v;return this;}
         public FamilyMember build(){return value;}
     }
 
@@ -57,6 +61,8 @@ public class FamilyMember {
     public boolean isAdult() { return isAdult; }
     public boolean getIsAdult() { return isAdult; }
     public void setAdult(boolean value) { isAdult = value; }
+    public java.math.BigDecimal getExpenseWeight() { return expenseWeight; }
+    public void setExpenseWeight(java.math.BigDecimal value) { expenseWeight = value; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime value) { createdAt = value; }
 }

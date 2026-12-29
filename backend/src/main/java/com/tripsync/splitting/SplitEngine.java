@@ -32,8 +32,8 @@ public class SplitEngine {
             case EQUAL_FAMILY -> equalFamilySplit(amountMinor, families, participants, payerId, excludedParticipantIds);
             case CUSTOM_INDIVIDUAL -> customIndividualSplit(amountMinor, customSplits, participants, payerId, excludedParticipantIds);
             case CUSTOM_FAMILY -> customFamilySplit(amountMinor, customSplits, families, participants, payerId, excludedParticipantIds);
-            case PERCENTAGE -> percentageSplit(amountMinor, customSplits, participants, payerId, excludedParticipantIds);
-            case WEIGHTED -> weightedSplit(amountMinor, customSplits, participants, payerId, excludedParticipantIds);
+            case PERCENTAGE -> percentageSplit(amountMinor, customSplits, participants, families, payerId, excludedParticipantIds);
+            case WEIGHTED -> weightedSplit(amountMinor, customSplits, participants, families, payerId, excludedParticipantIds);
             case SELECTED_PARTICIPANTS -> selectedParticipantsSplit(amountMinor, customSplits, participants, payerId, excludedParticipantIds);
             case FAMILY_SIZE -> familySizeSplit(amountMinor, families, participants, payerId, excludedParticipantIds);
             case MIXED -> mixedSplit(amountMinor, customSplits, participants, families, payerId, excludedParticipantIds);
@@ -201,6 +201,7 @@ public class SplitEngine {
             long amountMinor,
             List<ExpenseSplit> customSplits,
             List<TripParticipant> participants,
+            List<Family> families,
             UUID payerId,
             Set<UUID> excludedParticipantIds
     ) {
@@ -222,8 +223,7 @@ public class SplitEngine {
 
         for (int i = 0; i < customSplits.size(); i++) {
             ExpenseSplit split = customSplits.get(i);
-            TripParticipant tp = findParticipant(participants, split.getBeneficiaryId());
-            if (tp == null || !tp.isActive() || excludedParticipantIds.contains(split.getBeneficiaryId())) {
+            if (!isValidBeneficiary(split, participants, families, excludedParticipantIds)) {
                 throw new SplitValidationException("Invalid beneficiary for percentage: " + split.getBeneficiaryId());
             }
 
@@ -258,6 +258,7 @@ public class SplitEngine {
             long amountMinor,
             List<ExpenseSplit> customSplits,
             List<TripParticipant> participants,
+            List<Family> families,
             UUID payerId,
             Set<UUID> excludedParticipantIds
     ) {
@@ -281,8 +282,7 @@ public class SplitEngine {
 
         for (int i = 0; i < customSplits.size(); i++) {
             ExpenseSplit split = customSplits.get(i);
-            TripParticipant tp = findParticipant(participants, split.getBeneficiaryId());
-            if (tp == null || !tp.isActive() || excludedParticipantIds.contains(split.getBeneficiaryId())) {
+            if (!isValidBeneficiary(split, participants, families, excludedParticipantIds)) {
                 throw new SplitValidationException("Invalid beneficiary for weighted: " + split.getBeneficiaryId());
             }
 
@@ -502,6 +502,19 @@ public class SplitEngine {
                 .filter(p -> p.getUser().getId().equals(userId))
                 .findFirst()
                 .orElse(null);
+    }
+
+    private static boolean isValidBeneficiary(
+            ExpenseSplit split,
+            List<TripParticipant> participants,
+            List<Family> families,
+            Set<UUID> excludedParticipantIds
+    ) {
+        if (split.getBeneficiaryType() == BeneficiaryType.FAMILY) {
+            return families != null && families.stream().anyMatch(f -> f.getId().equals(split.getBeneficiaryId()));
+        }
+        TripParticipant tp = findParticipant(participants, split.getBeneficiaryId());
+        return tp != null && tp.isActive() && !excludedParticipantIds.contains(split.getBeneficiaryId());
     }
 
     // ============================================

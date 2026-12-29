@@ -19,6 +19,7 @@ public class FamilyMemberAddRequest {
     @Size(max = 50)
     private String relation;
 
+    @Builder.Default
     private Boolean isAdult = true;
 
     public UUID getUserId() {

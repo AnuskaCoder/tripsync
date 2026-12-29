@@ -30,6 +30,13 @@ public class FamilyService {
     private final TripRepository tripRepository;
     private final TripParticipantRepository participantRepository;
     private final UserRepository userRepository;
+    private final com.tripsync.expense.ExpenseRepository expenseRepository;
+
+    public record MemberUpdateRequest(String relation, Boolean isAdult, java.math.BigDecimal expenseWeight) {}
+
+    public record FamilySummaryView(UUID familyId, UUID tripId, String name, UUID representativeId,
+                                    long memberCount, java.math.BigDecimal totalExpenseWeight,
+                                    long totalPaidMinor, long totalShareMinor, long balanceMinor) {}
 
     @Transactional
     public FamilyResponse createFamily(UUID tripId, UUID userId, FamilyCreateRequest request) {
@@ -76,7 +83,7 @@ public class FamilyService {
         familyMemberRepository.save(member);
 
         log.info("Family created: {} in trip {}", family.getName(), tripId);
-        return FamilyResponse.from(family);
+        return FamilyResponse.from(family, familyMemberRepository.findByFamilyId(family.getId()));
     }
 
     public List<FamilyResponse> getFamiliesByTrip(UUID tripId, UUID userId) {
@@ -84,7 +91,7 @@ public class FamilyService {
         checkTripAccess(tripId, userId);
 
         List<Family> families = familyRepository.findByTripId(tripId);
-        return families.stream().map(FamilyResponse::from).toList();
+        return families.stream().map(family -> FamilyResponse.from(family, familyMemberRepository.findByFamilyId(family.getId()))).toList();
     }
 
     public FamilyResponse getFamily(UUID familyId, UUID userId) {
@@ -92,7 +99,7 @@ public class FamilyService {
                 .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
 
         checkTripAccess(family.getTrip().getId(), userId);
-        return FamilyResponse.from(family);
+        return FamilyResponse.from(family, familyMemberRepository.findByFamilyId(family.getId()));
     }
 
     @Transactional
@@ -196,6 +203,68 @@ public class FamilyService {
         familyMemberRepository.delete(member);
     }
 
+    @Transactional
+    public FamilyMemberResponse updateMember(UUID familyId, UUID memberUserId, UUID userId, MemberUpdateRequest request) {
+        Family family = familyRepository.findById(familyId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
+
+        TripParticipant participant = participantRepository.findByTripIdAndUserId(family.getTrip().getId(), userId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED));
+
+        if (participant.getRole() != ParticipantRole.CREATOR &&
+            participant.getRole() != ParticipantRole.ORGANIZER &&
+            !family.getRepresentative().getId().equals(userId)) {
+            throw new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_REP_REQUIRED);
+        }
+
+        FamilyMember member = familyMemberRepository.findByFamilyIdAndUserId(familyId, memberUserId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
+
+        if (request.relation() != null) member.setRelation(request.relation());
+        if (request.isAdult() != null) member.setAdult(request.isAdult());
+        if (request.expenseWeight() != null) {
+            if (request.expenseWeight().signum() < 0) {
+                throw new TripSyncException(com.tripsync.common.ErrorCode.INVALID_INPUT, "expenseWeight cannot be negative");
+            }
+            member.setExpenseWeight(request.expenseWeight());
+        }
+        return toMemberResponse(familyMemberRepository.save(member));
+    }
+
+    public FamilySummaryView getFamilySummary(UUID tripId, UUID familyId, UUID userId) {
+        checkTripAccess(tripId, userId);
+        Family family = familyRepository.findById(familyId)
+                .filter(f -> f.getTrip().getId().equals(tripId))
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.FAMILY_NOT_FOUND));
+        return summarize(family);
+    }
+
+    public List<FamilySummaryView> getFamilySummaries(UUID tripId, UUID userId) {
+        checkTripAccess(tripId, userId);
+        return familyRepository.findByTripId(tripId).stream().map(this::summarize).toList();
+    }
+
+    private FamilySummaryView summarize(Family family) {
+        List<FamilyMember> members = familyMemberRepository.findByFamilyId(family.getId());
+        java.util.Set<UUID> memberIds = new java.util.HashSet<>();
+        java.math.BigDecimal weight = java.math.BigDecimal.ZERO;
+        for (FamilyMember m : members) {
+            memberIds.add(m.getUser().getId());
+            if (m.getExpenseWeight() != null) weight = weight.add(m.getExpenseWeight());
+        }
+        List<com.tripsync.expense.Expense> expenses = expenseRepository.findConfirmedByTripId(family.getTrip().getId());
+        long paid = expenses.stream()
+                .filter(e -> e.getPaidBy() != null && memberIds.contains(e.getPaidBy().getId()))
+                .mapToLong(e -> e.getAmountMinor() != null ? e.getAmountMinor() : 0L).sum();
+        long share = expenses.stream()
+                .flatMap(e -> e.getSplits() != null ? e.getSplits().stream() : java.util.stream.Stream.empty())
+                .filter(s -> (s.getBeneficiaryType() == com.tripsync.expense.BeneficiaryType.USER && memberIds.contains(s.getBeneficiaryId()))
+                        || (s.getBeneficiaryType() == com.tripsync.expense.BeneficiaryType.FAMILY && family.getId().equals(s.getBeneficiaryId())))
+                .mapToLong(s -> s.getAmountMinor() != null ? s.getAmountMinor() : 0L).sum();
+        return new FamilySummaryView(family.getId(), family.getTrip().getId(), family.getName(),
+                family.getRepresentative().getId(), members.size(), weight, paid, share, paid - share);
+    }
+
     private void checkTripAccess(UUID tripId, UUID userId) {
         if (!participantRepository.existsByTripIdAndUserIdAndIsActiveTrue(tripId, userId)) {
             throw new TripSyncException(com.tripsync.common.ErrorCode.TRIP_ACCESS_DENIED);
@@ -219,6 +288,7 @@ public class FamilyService {
                 .user(member.getUser())
                 .relation(member.getRelation())
                 .isAdult(member.getIsAdult())
+                .expenseWeight(member.getExpenseWeight())
                 .createdAt(member.getCreatedAt())
                 .build();
     }

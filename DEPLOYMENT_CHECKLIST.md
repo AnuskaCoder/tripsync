@@ -51,7 +51,7 @@ cd backend && ./mvnw flyway:migrate -Dflyway.url=$DATABASE_URL -Dflyway.user=$DB
 | `JWT_SECRET` | *Generate 64-char base64* | **Secret** - `openssl rand -base64 48` |
 | `JWT_ACCESS_TTL_MINUTES` | `15` | |
 | `JWT_REFRESH_TTL_DAYS` | `30` | |
-| `FRONTEND_URL` | `https://tripsync-frontend.vercel.app` | Update after Vercel deploy |
+| `FRONTEND_URL` | `https://tripsync-psi-puce.vercel.app` | Vercel production URL |
 | `AI_SERVICE_URL` | `https://tripsync-ai.onrender.com` | Update after AI service deploy |
 | `AI_SERVICE_API_KEY` | *Shared secret* | **Secret** - `openssl rand -hex 32` |
 | `AI_GEMINI_API_KEY` | *Your Gemini API key* | **Secret** - Get from https://aistudio.google.com |

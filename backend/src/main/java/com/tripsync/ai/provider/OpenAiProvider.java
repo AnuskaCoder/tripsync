@@ -25,13 +25,13 @@ public class OpenAiProvider implements AiProvider {
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
 
-    @Value("${ai.openai.api-key:}")
+    @Value("${app.ai.openai.api-key:}")
     private String apiKey;
 
-    @Value("${ai.openai.base-url:https://api.openai.com/v1}")
+    @Value("${app.ai.openai.base-url:https://api.openai.com/v1}")
     private String baseUrl;
 
-    @Value("${ai.openai.default-model:gpt-4o}")
+    @Value("${app.ai.openai.default-model:gpt-4o}")
     private String defaultModel;
 
     @Override

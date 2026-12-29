@@ -1,10 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
-import { MapPin, Clock, Plus, MoreVertical, Edit, Trash2, GripVertical, Sun, Moon, Star, CheckCircle, AlertTriangle } from 'lucide-react';
-import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { MapPin, Clock, Plus, Edit, Trash2, GripVertical, Sun, Moon, Star, CheckCircle, AlertTriangle, RefreshCw, Sparkles, Loader2 } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
 import { formatDate, formatCurrency, cn } from '@/utils/cn';
-import { aiApi } from '@/services/aiApi';
+import { aiApi, type ActivityPayload } from '@/services/aiApi';
 import { useParams } from 'react-router-dom';
-import type { TripItinerary } from '@/types';
+import { toast } from 'react-hot-toast';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, Button, Input, Label, Textarea, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui';
+import type { TripItinerary, ItineraryActivity } from '@/types';
 
 const categoryColors: Record<string, string> = {
   Accommodation: 'bg-blue-100 text-blue-700',
@@ -91,7 +93,21 @@ function ItinerarySkeleton() {
 
 export function TripItineraryPage() {
   const { tripId } = useParams<{ tripId: string }>();
+  const queryClient = useQueryClient();
   const [expandedDays, setExpandedDays] = useState<Set<number>>(new Set());
+  const [activityModalOpen, setActivityModalOpen] = useState(false);
+  const [targetDayId, setTargetDayId] = useState<string>('');
+  const [editingActivity, setEditingActivity] = useState<ItineraryActivity | null>(null);
+  const [activityForm, setActivityForm] = useState<ActivityPayload>({
+    title: '',
+    description: '',
+    location: '',
+    startTime: '09:00',
+    endTime: '11:00',
+    estimatedCostMinor: 0,
+    category: 'Sightseeing',
+    priority: 2,
+  });
 
   const { data: itinerary, isLoading, error, refetch } = useQuery<TripItinerary>({
     queryKey: ['activeItinerary', tripId],
@@ -100,7 +116,124 @@ export function TripItineraryPage() {
     retry: 1,
   });
 
-  const days = itinerary?.days || [];
+  const { data: versions = [] } = useQuery<TripItinerary[]>({
+    queryKey: ['itineraries', tripId],
+    queryFn: () => aiApi.getItineraries(tripId!),
+    enabled: !!tripId,
+  });
+
+  const generateMutation = useMutation({
+    mutationFn: () => aiApi.generateItinerary(tripId!, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeItinerary', tripId] });
+      queryClient.invalidateQueries({ queryKey: ['itineraries', tripId] });
+      toast.success('Itinerary generated');
+    },
+    onError: () => toast.error('Failed to generate itinerary. Ensure an AI provider key is configured or create a manual itinerary.'),
+  });
+
+  const createManualMutation = useMutation({
+    mutationFn: () => aiApi.createManualItinerary(tripId!, 'Custom Itinerary'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeItinerary', tripId] });
+      queryClient.invalidateQueries({ queryKey: ['itineraries', tripId] });
+      toast.success('Manual itinerary created');
+    },
+    onError: () => toast.error('Failed to create manual itinerary'),
+  });
+
+  const activateMutation = useMutation({
+    mutationFn: (itineraryId: string) => aiApi.activateItinerary(tripId!, itineraryId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeItinerary', tripId] });
+      toast.success('Itinerary version activated');
+    },
+    onError: () => toast.error('Failed to switch itinerary version'),
+  });
+
+  const saveActivityMutation = useMutation({
+    mutationFn: async () => {
+      if (!itinerary) return;
+      if (editingActivity) {
+        return aiApi.updateActivity(tripId!, itinerary.id, editingActivity.id, activityForm);
+      }
+      return aiApi.addActivity(tripId!, itinerary.id, targetDayId, activityForm);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeItinerary', tripId] });
+      setActivityModalOpen(false);
+      setEditingActivity(null);
+      toast.success(editingActivity ? 'Activity updated' : 'Activity added');
+    },
+    onError: () => toast.error('Failed to save activity'),
+  });
+
+  const deleteActivityMutation = useMutation({
+    mutationFn: (activityId: string) => aiApi.deleteActivity(tripId!, itinerary!.id, activityId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeItinerary', tripId] });
+      toast.success('Activity deleted');
+    },
+    onError: () => toast.error('Failed to delete activity'),
+  });
+
+  const regenerateDayMutation = useMutation({
+    mutationFn: (dayId: string) => aiApi.regenerateDay(tripId!, itinerary!.id, dayId, 'Refresh remaining activities'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeItinerary', tripId] });
+      toast.success('Day regenerated');
+    },
+    onError: () => toast.error('Failed to regenerate day'),
+  });
+
+  const checkInMutation = useMutation({
+    mutationFn: (activityId: string) => aiApi.checkInActivity(tripId!, activityId, 'Checked in'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activeItinerary', tripId] });
+      toast.success('Checked in to activity');
+    },
+    onError: () => toast.error('Failed to check in'),
+  });
+
+  const days = useMemo(() => itinerary?.days || [], [itinerary?.days]);
+
+  useEffect(() => {
+    if (expandedDays.size === 0 && days.length > 0) {
+      setExpandedDays(new Set([days[0].dayNumber]));
+    }
+  }, [days, expandedDays.size]);
+
+  const openAddActivity = (dayId: string) => {
+    setEditingActivity(null);
+    setTargetDayId(dayId);
+    setActivityForm({
+      title: '',
+      description: '',
+      location: '',
+      startTime: '09:00',
+      endTime: '11:00',
+      estimatedCostMinor: 0,
+      category: 'Sightseeing',
+      priority: 2,
+    });
+    setActivityModalOpen(true);
+  };
+
+  const openEditActivity = (dayId: string, activity: ItineraryActivity) => {
+    setEditingActivity(activity);
+    setTargetDayId(dayId);
+    setActivityForm({
+      title: activity.title,
+      description: activity.description || '',
+      location: activity.location || '',
+      startTime: activity.startTime || '09:00',
+      endTime: activity.endTime || '11:00',
+      estimatedCostMinor: activity.estimatedCostMinor || 0,
+      category: activity.category || 'Sightseeing',
+      priority: activity.priority || 2,
+    });
+    setActivityModalOpen(true);
+  };
 
   const toggleDay = (dayNumber: number) => {
     setExpandedDays(prev => {
@@ -162,27 +295,33 @@ export function TripItineraryPage() {
             <h1 className="text-2xl font-bold text-navy-900">Itinerary</h1>
             <p className="text-navy-600 mt-1">Day-by-day schedule for your trip</p>
           </div>
-          <button className="btn-primary" onClick={() => { /* TODO: trigger generation */ }}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Generate Itinerary
-          </button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => createManualMutation.mutate()} disabled={createManualMutation.isPending}>
+              <Plus className="h-4 w-4 mr-1" aria-hidden="true" />
+              Create Blank Itinerary
+            </Button>
+            <Button onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
+              {generateMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Sparkles className="h-4 w-4 mr-1" aria-hidden="true" />}
+              Generate AI Itinerary
+            </Button>
+          </div>
         </div>
         <div className="card text-center py-16">
           <MapPin className="mx-auto h-12 w-12 text-navy-300 mb-4" aria-hidden="true" />
           <h3 className="text-lg font-medium text-navy-900 mb-2">No itinerary yet</h3>
-          <p className="text-navy-600 mb-6">Create your day-by-day schedule</p>
-          <button className="btn-primary">
-            <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
-            Generate Itinerary
-          </button>
+          <p className="text-navy-600 mb-6">Create your day-by-day schedule with AI or start manually</p>
+          <div className="flex justify-center gap-3">
+            <Button variant="outline" onClick={() => createManualMutation.mutate()} disabled={createManualMutation.isPending}>
+              Create Blank
+            </Button>
+            <Button onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
+              <Sparkles className="h-4 w-4 mr-2" aria-hidden="true" />
+              Generate Itinerary
+            </Button>
+          </div>
         </div>
       </div>
     );
-  }
-
-  // Auto-expand first day if no days are expanded
-  if (expandedDays.size === 0 && days.length > 0) {
-    setExpandedDays(new Set([days[0].dayNumber]));
   }
 
   return (
@@ -193,10 +332,30 @@ export function TripItineraryPage() {
           <h1 className="text-2xl font-bold text-navy-900">Itinerary</h1>
           <p className="text-navy-600 mt-1">Day-by-day schedule for your trip</p>
         </div>
-        <button className="btn-primary" disabled>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Add Activity
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {versions.length > 1 && (
+            <Select value={itinerary.id} onValueChange={(id) => activateMutation.mutate(id)}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Version" />
+              </SelectTrigger>
+              <SelectContent>
+                {versions.map((v) => (
+                  <SelectItem key={v.id} value={v.id}>
+                    Version {v.version}{v.isActive ? ' (Active)' : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Button variant="outline" onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
+            <Sparkles className="h-4 w-4 mr-1" aria-hidden="true" />
+            New AI Version
+          </Button>
+          <Button onClick={() => days[0] && openAddActivity(days[0].id)} disabled={days.length === 0}>
+            <Plus className="h-4 w-4 mr-1" aria-hidden="true" />
+            Add Activity
+          </Button>
+        </div>
       </div>
 
       {/* Itinerary Days */}
@@ -284,19 +443,153 @@ export function TripItineraryPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <button className="btn-ghost p-2" aria-label="Edit activity"><Edit className="h-4 w-4" /></button>
-                        <button className="btn-ghost p-2 text-red-600 hover:bg-red-50" aria-label="Delete activity"><Trash2 className="h-4 w-4" /></button>
-                        <MoreVertical className="h-5 w-5 text-navy-400" aria-hidden="true" />
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => checkInMutation.mutate(activity.id)}
+                          aria-label="Check in to activity"
+                          title="Check in"
+                        >
+                          <CheckCircle className="h-4 w-4 text-green-600" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openEditActivity(day.id, activity)}
+                          aria-label="Edit activity"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-red-600 hover:bg-red-50"
+                          onClick={() => deleteActivityMutation.mutate(activity.id)}
+                          aria-label="Delete activity"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     </div>
                   ))}
+                  <div className="p-3 bg-white flex justify-between items-center">
+                    <Button variant="ghost" size="sm" onClick={() => openAddActivity(day.id)}>
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Activity to Day {day.dayNumber}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => regenerateDayMutation.mutate(day.id)}
+                      disabled={regenerateDayMutation.isPending}
+                    >
+                      <RefreshCw className="h-4 w-4 mr-1" />
+                      Regenerate Day
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>
           );
         })}
       </div>
+
+      <Dialog open={activityModalOpen} onOpenChange={setActivityModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingActivity ? 'Edit Activity' : 'Add Activity'}</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveActivityMutation.mutate();
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <Label>Title</Label>
+              <Input
+                value={activityForm.title}
+                onChange={(e) => setActivityForm((f) => ({ ...f, title: e.target.value }))}
+                required
+              />
+            </div>
+            <div>
+              <Label>Location</Label>
+              <Input
+                value={activityForm.location || ''}
+                onChange={(e) => setActivityForm((f) => ({ ...f, location: e.target.value }))}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Start Time</Label>
+                <Input
+                  type="time"
+                  value={activityForm.startTime || ''}
+                  onChange={(e) => setActivityForm((f) => ({ ...f, startTime: e.target.value }))}
+                />
+              </div>
+              <div>
+                <Label>End Time</Label>
+                <Input
+                  type="time"
+                  value={activityForm.endTime || ''}
+                  onChange={(e) => setActivityForm((f) => ({ ...f, endTime: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Category</Label>
+                <Select
+                  value={activityForm.category || 'Sightseeing'}
+                  onValueChange={(v) => setActivityForm((f) => ({ ...f, category: v }))}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {Object.keys(categoryColors).map((cat) => (
+                      <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Estimated Cost</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={(activityForm.estimatedCostMinor || 0) / 100}
+                  onChange={(e) =>
+                    setActivityForm((f) => ({
+                      ...f,
+                      estimatedCostMinor: Math.round((parseFloat(e.target.value) || 0) * 100),
+                    }))
+                  }
+                />
+              </div>
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea
+                value={activityForm.description || ''}
+                onChange={(e) => setActivityForm((f) => ({ ...f, description: e.target.value }))}
+                rows={3}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setActivityModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saveActivityMutation.isPending}>
+                {saveActivityMutation.isPending ? 'Saving...' : 'Save'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

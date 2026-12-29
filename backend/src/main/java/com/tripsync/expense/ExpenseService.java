@@ -43,6 +43,19 @@ public class ExpenseService {
     private final FamilyRepository familyRepository;
     private final UserRepository userRepository;
     private final SplitEngine splitEngine;
+    private final com.tripsync.media.MediaService mediaService;
+    private final com.tripsync.ai.provider.AiProviderFactory aiProviderFactory;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private final com.tripsync.notification.NotificationService notificationService;
+
+    public record AuditView(UUID id, UUID expenseId, UUID changedById, String changedByName,
+                            String fieldName, String oldValue, String newValue, OffsetDateTime changedAt) {}
+
+    public record DuplicateGroup(Long amountMinor, String currency, UUID paidById, String paidByName,
+                                 List<UUID> expenseIds, List<String> titles) {}
+
+    public record OcrResult(String title, Long amountMinor, String currency, String date,
+                            String categoryName, String merchant) {}
 
     @Transactional
     public ExpenseResponse createExpense(UUID userId, ExpenseCreateRequest request) {
@@ -126,6 +139,12 @@ public class ExpenseService {
 
         // Audit log
         auditLog(expense, userId, "CREATED", null, expense.getTitle());
+
+        notificationService.notifyTripMembers(trip, userId,
+                com.tripsync.notification.NotificationType.NEW_EXPENSE,
+                "New expense added",
+                paidBy.getFullName() + " added \"" + expense.getTitle() + "\" (" + expense.getAmountMinor() + " " + expense.getCurrency() + ")",
+                expense.getId());
 
         log.info("Expense created: {} by user {}", expense.getId(), userId);
         return toResponse(expense);
@@ -381,6 +400,149 @@ public class ExpenseService {
 
     public List<ExpenseCategory> getCategories() {
         return categoryRepository.findAll();
+    }
+
+    @Transactional
+    public ExpenseCategory createCategory(UUID tripId, UUID userId, String name, String icon, String color) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+
+        String trimmed = name == null ? "" : name.trim();
+        if (trimmed.isEmpty()) {
+            throw new TripSyncException(com.tripsync.common.ErrorCode.INVALID_INPUT, "Category name is required");
+        }
+        return categoryRepository.findByName(trimmed)
+                .orElseGet(() -> categoryRepository.save(ExpenseCategory.builder()
+                        .name(trimmed)
+                        .icon(icon != null && !icon.isBlank() ? icon.trim() : "tag")
+                        .color(color != null && !color.isBlank() ? color.trim() : "#6366F1")
+                        .isSystem(false)
+                        .sortOrder(100)
+                        .build()));
+    }
+
+    public PageResponse<ExpenseResponse> searchExpenses(UUID tripId, UUID userId, String query,
+                                                        UUID categoryId, UUID paidById,
+                                                        Long minAmountMinor, Long maxAmountMinor,
+                                                        OffsetDateTime start, OffsetDateTime end,
+                                                        Pageable pageable) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        Page<Expense> page = expenseRepository.searchByTripId(tripId,
+                (query != null && !query.isBlank()) ? query : null,
+                categoryId, paidById, minAmountMinor, maxAmountMinor, start, end, pageable);
+        return PageResponse.of(page.map(this::toResponse));
+    }
+
+    public PageResponse<AuditView> getExpenseAudit(UUID tripId, UUID expenseId, UUID userId, Pageable pageable) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        expenseRepository.findByIdAndTripIdAndDeletedAtIsNull(expenseId, tripId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.EXPENSE_NOT_FOUND));
+        return PageResponse.of(auditLogRepository.findByExpenseId(expenseId, pageable).map(log ->
+                new AuditView(log.getId(), expenseId,
+                        log.getChangedBy() != null ? log.getChangedBy().getId() : null,
+                        log.getChangedBy() != null ? log.getChangedBy().getFullName() : null,
+                        log.getFieldName(), log.getOldValue(), log.getNewValue(), log.getChangedAt())));
+    }
+
+    public List<DuplicateGroup> findDuplicates(UUID tripId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        List<Expense> expenses = new ArrayList<>(expenseRepository.findConfirmedByTripId(tripId));
+        expenses.sort(Comparator.comparing(Expense::getExpenseDate, Comparator.nullsLast(Comparator.naturalOrder())));
+
+        Map<String, List<Expense>> groups = new LinkedHashMap<>();
+        for (int i = 0; i < expenses.size(); i++) {
+            Expense a = expenses.get(i);
+            if (a.getAmountMinor() == null || a.getPaidBy() == null) continue;
+            for (int j = i + 1; j < expenses.size(); j++) {
+                Expense b = expenses.get(j);
+                if (!Objects.equals(a.getAmountMinor(), b.getAmountMinor())) continue;
+                if (!a.getPaidBy().getId().equals(b.getPaidBy() != null ? b.getPaidBy().getId() : null)) continue;
+                if (!Objects.equals(a.getCurrency(), b.getCurrency())) continue;
+                if (a.getExpenseDate() != null && b.getExpenseDate() != null
+                        && Math.abs(java.time.Duration.between(a.getExpenseDate(), b.getExpenseDate()).toHours()) > 48) continue;
+                String key = a.getAmountMinor() + "|" + a.getCurrency() + "|" + a.getPaidBy().getId();
+                List<Expense> group = groups.computeIfAbsent(key, k -> new ArrayList<>());
+                if (!group.contains(a)) group.add(a);
+                if (!group.contains(b)) group.add(b);
+            }
+        }
+        List<DuplicateGroup> result = new ArrayList<>();
+        for (List<Expense> group : groups.values()) {
+            if (group.size() < 2) continue;
+            Expense first = group.get(0);
+            result.add(new DuplicateGroup(first.getAmountMinor(), first.getCurrency(),
+                    first.getPaidBy().getId(), first.getPaidBy().getFullName(),
+                    group.stream().map(Expense::getId).toList(),
+                    group.stream().map(Expense::getTitle).toList()));
+        }
+        return result;
+    }
+
+    @Transactional
+    public ExpenseResponse uploadReceipt(UUID tripId, UUID expenseId, UUID userId,
+                                         org.springframework.web.multipart.MultipartFile file) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        Expense expense = expenseRepository.findByIdAndTripIdAndDeletedAtIsNull(expenseId, tripId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.EXPENSE_NOT_FOUND));
+        String url = mediaService.uploadFile(tripId, userId, file, "receipts");
+        auditLog(expense, userId, "receiptUrl", expense.getReceiptUrl(), url);
+        expense.setReceiptUrl(url);
+        return toResponse(expenseRepository.save(expense));
+    }
+
+    public OcrResult ocrReceipt(UUID tripId, UUID userId, org.springframework.web.multipart.MultipartFile file) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(com.tripsync.common.ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        if (file == null || file.isEmpty()) {
+            throw new TripSyncException(ErrorCode.INVALID_INPUT, "Receipt image is required");
+        }
+        String contentType = file.getContentType() != null ? file.getContentType() : "image/jpeg";
+        if (!contentType.startsWith("image/")) {
+            throw new TripSyncException(ErrorCode.INVALID_INPUT, "Only image receipts are supported for OCR");
+        }
+        String dataUrl;
+        try {
+            dataUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(file.getBytes());
+        } catch (java.io.IOException e) {
+            throw new TripSyncException(ErrorCode.INTERNAL_ERROR, "Failed to read receipt file", e);
+        }
+        String instruction = "Extract expense data from this receipt image. Output ONLY valid JSON with fields: "
+                + "title (merchant or short description), amountMinor (total amount as integer minor units, e.g. paise/cents — convert decimals: 123.45 rupees = 12345), "
+                + "currency (ISO code like INR, default INR), date (YYYY-MM-DD or null), categoryName (one of: Food, Transport, Accommodation, Activities, Shopping, Utilities, Other), merchant (or null).";
+        var provider = aiProviderFactory.getDefaultProvider();
+        var response = provider.chatCompletion(new com.tripsync.ai.provider.ChatCompletionRequest(
+                List.of(
+                        new com.tripsync.ai.provider.ChatMessage("system", "You extract structured data from receipt images. Output ONLY valid JSON.", null, null, null),
+                        new com.tripsync.ai.provider.ChatMessage("user", null, null,
+                                List.of(new com.tripsync.ai.provider.ContentPart("text", instruction, null),
+                                        new com.tripsync.ai.provider.ContentPart("image_url", null, new com.tripsync.ai.provider.ImageUrl(dataUrl, null))),
+                                null)),
+                null, 0.1, 500, 1.0, null, null));
+        String content = response.choices().get(0).message().content();
+        try {
+            String s = content.trim().replaceFirst("^```json", "").replaceFirst("^```", "").replaceFirst("```$", "").trim();
+            var node = objectMapper.readTree(s);
+            Long amount = node.hasNonNull("amountMinor") ? node.get("amountMinor").asLong() : null;
+            return new OcrResult(
+                    node.hasNonNull("title") ? node.get("title").asText() : "Receipt expense",
+                    amount,
+                    node.hasNonNull("currency") ? node.get("currency").asText() : "INR",
+                    node.hasNonNull("date") ? node.get("date").asText() : null,
+                    node.hasNonNull("categoryName") ? node.get("categoryName").asText() : "Other",
+                    node.hasNonNull("merchant") ? node.get("merchant").asText() : null);
+        } catch (Exception e) {
+            throw new TripSyncException(ErrorCode.AI_INVALID_RESPONSE, "AI could not extract data from this receipt");
+        }
     }
 
     private void checkTripAccess(Trip trip, UUID userId) {

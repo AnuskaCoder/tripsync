@@ -81,4 +81,32 @@ public class FamilyController {
         familyService.removeMember(familyId, memberUserId, principal.getUserId());
         return ResponseEntity.ok(ApiResponse.success(null, "Member removed successfully"));
     }
+
+    @PatchMapping("/{familyId}/members/{memberUserId}")
+    public ResponseEntity<ApiResponse<FamilyMemberResponse>> updateMember(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId,
+            @PathVariable UUID familyId,
+            @PathVariable UUID memberUserId,
+            @RequestBody FamilyService.MemberUpdateRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                familyService.updateMember(familyId, memberUserId, principal.getUserId(), request), "Member updated successfully"));
+    }
+
+    @GetMapping("/{familyId}/summary")
+    public ResponseEntity<ApiResponse<FamilyService.FamilySummaryView>> getFamilySummary(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId,
+            @PathVariable UUID familyId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                familyService.getFamilySummary(tripId, familyId, principal.getUserId())));
+    }
+
+    @GetMapping("/summaries")
+    public ResponseEntity<ApiResponse<List<FamilyService.FamilySummaryView>>> getFamilySummaries(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID tripId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                familyService.getFamilySummaries(tripId, principal.getUserId())));
+    }
 }

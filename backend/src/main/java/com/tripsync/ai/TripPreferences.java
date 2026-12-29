@@ -3,6 +3,7 @@ package com.tripsync.ai;
 import com.tripsync.trip.Trip;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -26,6 +27,7 @@ public class TripPreferences {
     private Trip trip;
 
     @Column(name = "preferences_json", columnDefinition = "JSONB", nullable = false)
+    @ColumnTransformer(write = "?::jsonb")
     @Builder.Default
     private String preferencesJson = "{}";
 

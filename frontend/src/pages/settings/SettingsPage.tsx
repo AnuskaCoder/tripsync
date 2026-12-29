@@ -1,11 +1,14 @@
-import { User, Bell, Shield, Palette, Globe, LogOut, Save, Camera, X } from 'lucide-react';
-import { useState } from 'react';
+import { User, Bell, Shield, Palette, Globe, Camera } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { cn } from '@/utils/cn';
+import { cn, formatDateTime } from '@/utils/cn';
 import { useAuth } from '@/features/auth/AuthContext';
 import { toast } from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { userApi, type UserSession } from '@/services/userApi';
 
 const profileSchema = z.object({
   fullName: z.string().min(2, 'Name must be at least 2 characters').max(100),
@@ -33,10 +36,114 @@ const timezones = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Asia/Tokyo',
 const locales = ['en', 'hi', 'ta', 'te', 'kn', 'ml', 'bn', 'gu', 'mr'];
 
 export function SettingsPage() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logout } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'notifications' | 'preferences'>('profile');
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  const NOTIFICATION_KEYS = ['trip_invitations', 'new_expenses', 'expense_modifications', 'settlement_reminders', 'payment_confirmations', 'ai_recommendations', 'upcoming_activities', 'emailNotifications'] as const;
+  const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    NOTIFICATION_KEYS.forEach((k) => { initial[k] = true; });
+    return initial;
+  });
+  const [currency, setCurrency] = useState(() => localStorage.getItem('tripsync-currency') || 'INR');
+  const [dateFormat, setDateFormat] = useState(() => localStorage.getItem('tripsync-date-format') || 'DD/MM/YYYY');
+  const [theme, setTheme] = useState(() => localStorage.getItem('tripsync-theme') || 'light');
+
+  const applyTheme = (value: string) => {
+    localStorage.setItem('tripsync-theme', value);
+    const root = document.documentElement;
+    if (value === 'dark') root.classList.add('dark');
+    else if (value === 'system') {
+      if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) root.classList.add('dark');
+      else root.classList.remove('dark');
+    } else root.classList.remove('dark');
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const prefs = await userApi.getPreferences();
+        if (cancelled || !prefs) return;
+        const np = prefs.notificationPreferences as Record<string, unknown> | undefined;
+        if (np && typeof np === 'object') {
+          setNotifPrefs((prev) => {
+            const next = { ...prev };
+            Object.entries(np).forEach(([k, v]) => { if (typeof v === 'boolean') next[k] = v; });
+            return next;
+          });
+        }
+        const p = prefs as unknown as Record<string, unknown>;
+        if (typeof p.currency === 'string') { setCurrency(p.currency); localStorage.setItem('tripsync-currency', p.currency); }
+        if (typeof p.dateFormat === 'string') { setDateFormat(p.dateFormat); localStorage.setItem('tripsync-date-format', p.dateFormat); }
+        if (typeof p.theme === 'string') { setTheme(p.theme); applyTheme(p.theme); }
+        if (p.locale || p.timezone) {
+          // profile form defaults already seeded from user; keep preferences in sync if present
+        }
+      } catch { /* fall back to local defaults */ }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const persistExtraPreferences = async (patch: Record<string, string>) => {
+    try { await userApi.updatePreferences(patch as never); } catch { /* localStorage fallback already saved */ }
+  };
+
+  const handleNotificationToggle = async (key: string, checked: boolean) => {
+    const previous = notifPrefs[key];
+    const next = { ...notifPrefs, [key]: checked };
+    setNotifPrefs(next);
+    try {
+      await userApi.updatePreferences({ notificationPreferences: next });
+    } catch {
+      setNotifPrefs((prev) => ({ ...prev, [key]: previous }));
+      toast.error('Failed to save notification preference');
+    }
+  };
+
+  const { data: sessions, isLoading: sessionsLoading } = useQuery<UserSession[]>({
+    queryKey: ['userSessions'],
+    queryFn: () => userApi.getSessions(),
+    enabled: activeTab === 'security',
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: (sessionId: string) => userApi.revokeSession(sessionId),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['userSessions'] }); toast.success('Session revoked'); },
+    onError: () => toast.error('Failed to revoke session'),
+  });
+
+  const revokeAllMutation = useMutation({
+    mutationFn: () => userApi.revokeAllSessions(),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['userSessions'] }); toast.success('All sessions revoked'); },
+    onError: () => toast.error('Failed to revoke all sessions'),
+  });
+
+  const handleCurrencyChange = (value: string) => {
+    setCurrency(value); localStorage.setItem('tripsync-currency', value); void persistExtraPreferences({ currency: value });
+  };
+  const handleDateFormatChange = (value: string) => {
+    setDateFormat(value); localStorage.setItem('tripsync-date-format', value); void persistExtraPreferences({ dateFormat: value });
+  };
+  const handleThemeChange = (value: string) => {
+    setTheme(value); applyTheme(value); void persistExtraPreferences({ theme: value });
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!confirm('Permanently delete your account and all data? This cannot be undone.')) return;
+    try {
+      await userApi.deactivateAccount();
+      toast.success('Account deleted');
+      await logout();
+      navigate('/login', { replace: true });
+    } catch { toast.error('Failed to delete account'); }
+  };
 
   const tabs = [
     { id: 'profile', label: 'Profile', icon: User },
@@ -77,25 +184,37 @@ export function SettingsPage() {
   const handlePasswordSubmit = async (data: PasswordForm) => {
     setIsSaving(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await userApi.changePassword(data.currentPassword, data.newPassword);
       toast.success('Password changed successfully!');
       passwordForm.reset();
-    } catch {
-      toast.error('Failed to change password');
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Failed to change password';
+      toast.error(message);
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setAvatarPreview(event.target?.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => { setAvatarPreview(event.target?.result as string); };
+    reader.readAsDataURL(file);
+    setUploadingAvatar(true);
+    try {
+      const result = await userApi.uploadAvatar(file);
+      if (result?.avatarUrl) {
+        try { await updateUser({ avatarUrl: result.avatarUrl }); } catch { /* avatar saved server-side even if profile refresh fails */ }
+      }
+      toast.success('Avatar updated');
+      setAvatarPreview(null);
+    } catch {
+      toast.error('Failed to upload avatar');
+      setAvatarPreview(null);
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
     }
   };
 
@@ -150,8 +269,9 @@ export function SettingsPage() {
                 </div>
                 <label className="absolute bottom-0 right-0 btn-primary p-2 rounded-full" aria-label="Change avatar">
                   <Camera className="h-4 w-4" aria-hidden="true" />
-                  <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
+                  <input type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" disabled={uploadingAvatar} />
                 </label>
+                {uploadingAvatar && <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 text-xs text-navy-600">Uploading…</span>}
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-navy-900">Profile Photo</h3>
@@ -301,33 +421,44 @@ export function SettingsPage() {
             </div>
 
             <div className="pt-6 border-t border-navy-200">
-              <h3 className="text-lg font-semibold text-navy-900 mb-4">Active Sessions</h3>
-              <p className="text-navy-600 mb-4">Manage your logged-in devices</p>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-navy-900">Active Sessions</h3>
+                  <p className="text-navy-600">Manage your logged-in devices</p>
+                </div>
+                <button type="button" className="btn-ghost btn-sm text-red-600 hover:bg-red-50" disabled={revokeAllMutation.isPending || !sessions?.length} onClick={() => { if (confirm('Revoke all sessions? You will be signed out on other devices.')) revokeAllMutation.mutate(); }}>
+                  Revoke All
+                </button>
+              </div>
               <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 rounded-lg bg-navy-50">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-primary-100">
-                      <Globe className="h-5 w-5 text-primary-600" aria-hidden="true" />
+                {sessionsLoading ? (
+                  <p className="text-sm text-navy-500">Loading sessions…</p>
+                ) : !sessions || sessions.length === 0 ? (
+                  <p className="text-sm text-navy-500">No active sessions found.</p>
+                ) : sessions.map((session, idx) => {
+                  const revoked = !!session.revokedAt;
+                  return (
+                    <div key={session.id} className="flex items-center justify-between p-3 rounded-lg bg-navy-50">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-primary-100">
+                          <Globe className="h-5 w-5 text-primary-600" aria-hidden="true" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-navy-900">{idx === 0 ? 'Current Session' : `Session ${session.id.slice(0, 8)}`}</p>
+                          <p className="text-sm text-navy-500">
+                            Created {formatDateTime(session.createdAt)} • Expires {formatDateTime(session.expiresAt)}
+                            {revoked ? ` • Revoked ${formatDateTime(session.revokedAt as string)}` : ' • Active now'}
+                          </p>
+                        </div>
+                      </div>
+                      {revoked ? (
+                        <span className="px-2 py-1 rounded text-xs font-medium bg-navy-100 text-navy-600">Revoked</span>
+                      ) : (
+                        <button type="button" className="btn-ghost btn-sm text-red-600 hover:bg-red-50" disabled={revokeMutation.isPending} onClick={() => revokeMutation.mutate(session.id)}>Revoke</button>
+                      )}
                     </div>
-                    <div>
-                      <p className="font-medium text-navy-900">Current Session</p>
-                      <p className="text-sm text-navy-500">Chrome on Windows • Active now</p>
-                    </div>
-                  </div>
-                  <span className="px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-700">Current</span>
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-lg bg-navy-50">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-navy-100">
-                      <Globe className="h-5 w-5 text-navy-600" aria-hidden="true" />
-                    </div>
-                    <div>
-                      <p className="font-medium text-navy-900">Mobile App</p>
-                      <p className="text-sm text-navy-500">iOS • Last active 2 hours ago</p>
-                    </div>
-                  </div>
-                  <button className="btn-ghost btn-sm text-red-600 hover:bg-red-50">Revoke</button>
-                </div>
+                  );
+                })}
               </div>
             </div>
           </form>
@@ -354,7 +485,7 @@ export function SettingsPage() {
                   <p className="text-sm text-navy-500">{item.desc}</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
-                  <input type="checkbox" className="sr-only peer" defaultChecked />
+                  <input type="checkbox" className="sr-only peer" checked={notifPrefs[item.id] ?? true} onChange={(e) => handleNotificationToggle(item.id, e.target.checked)} />
                   <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
                 </label>
               </div>
@@ -364,7 +495,7 @@ export function SettingsPage() {
               <h3 className="text-lg font-semibold text-navy-900 mb-4">Email Notifications</h3>
               <p className="text-navy-600 mb-4">Receive email copies of important notifications</p>
               <label className="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" className="sr-only peer" defaultChecked />
+                <input type="checkbox" className="sr-only peer" checked={notifPrefs.emailNotifications ?? true} onChange={(e) => handleNotificationToggle('emailNotifications', e.target.checked)} />
                 <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
                 <span className="ml-3 text-navy-700">Send me email notifications</span>
               </label>
@@ -383,7 +514,7 @@ export function SettingsPage() {
                   <p className="font-medium text-navy-900">Default Currency</p>
                   <p className="text-sm text-navy-500">Used for new trips and expense entry</p>
                 </div>
-                <select className="input w-auto">
+                <select className="input w-auto" value={currency} onChange={(e) => handleCurrencyChange(e.target.value)}>
                   <option value="INR">Indian Rupee (₹)</option>
                   <option value="USD">US Dollar ($)</option>
                   <option value="EUR">Euro (€)</option>
@@ -396,7 +527,7 @@ export function SettingsPage() {
                   <p className="font-medium text-navy-900">Date Format</p>
                   <p className="text-sm text-navy-500">How dates are displayed</p>
                 </div>
-                <select className="input w-auto">
+                <select className="input w-auto" value={dateFormat} onChange={(e) => handleDateFormatChange(e.target.value)}>
                   <option value="DD/MM/YYYY">DD/MM/YYYY</option>
                   <option value="MM/DD/YYYY">MM/DD/YYYY</option>
                   <option value="YYYY-MM-DD">YYYY-MM-DD</option>
@@ -409,9 +540,9 @@ export function SettingsPage() {
                   <p className="text-sm text-navy-500">Choose your preferred color scheme</p>
                 </div>
                 <div className="flex gap-2">
-                  <button className="btn-secondary">Light</button>
-                  <button className="btn-ghost">Dark</button>
-                  <button className="btn-ghost">System</button>
+                  <button type="button" className={theme === 'light' ? 'btn-secondary' : 'btn-ghost'} aria-pressed={theme === 'light'} onClick={() => handleThemeChange('light')}>Light</button>
+                  <button type="button" className={theme === 'dark' ? 'btn-secondary' : 'btn-ghost'} aria-pressed={theme === 'dark'} onClick={() => handleThemeChange('dark')}>Dark</button>
+                  <button type="button" className={theme === 'system' ? 'btn-secondary' : 'btn-ghost'} aria-pressed={theme === 'system'} onClick={() => handleThemeChange('system')}>System</button>
                 </div>
               </div>
             </div>
@@ -424,7 +555,7 @@ export function SettingsPage() {
                   <p className="font-medium text-red-700">Delete Account</p>
                   <p className="text-sm text-red-600">Permanently delete your account and all data</p>
                 </div>
-                <button className="btn-danger">Delete Account</button>
+                <button type="button" className="btn-danger" onClick={handleDeleteAccount}>Delete Account</button>
               </div>
             </div>
           </div>

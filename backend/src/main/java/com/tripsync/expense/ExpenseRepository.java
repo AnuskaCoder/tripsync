@@ -39,4 +39,27 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
 
     @Query("SELECT c FROM ExpenseCategory c")
     List<ExpenseCategory> findAllCategories();
+
+    @Query("""
+            SELECT e FROM Expense e
+            WHERE e.trip.id = :tripId AND e.deletedAt IS NULL
+              AND (:query IS NULL OR LOWER(e.title) LIKE LOWER(CONCAT('%', :query, '%'))
+                   OR LOWER(e.description) LIKE LOWER(CONCAT('%', :query, '%')))
+              AND (:categoryId IS NULL OR e.category.id = :categoryId)
+              AND (:paidById IS NULL OR e.paidBy.id = :paidById)
+              AND (:minAmount IS NULL OR e.amountMinor >= :minAmount)
+              AND (:maxAmount IS NULL OR e.amountMinor <= :maxAmount)
+              AND (:start IS NULL OR e.expenseDate >= :start)
+              AND (:end IS NULL OR e.expenseDate <= :end)
+            ORDER BY e.expenseDate DESC
+            """)
+    Page<Expense> searchByTripId(@Param("tripId") UUID tripId,
+                                 @Param("query") String query,
+                                 @Param("categoryId") UUID categoryId,
+                                 @Param("paidById") UUID paidById,
+                                 @Param("minAmount") Long minAmount,
+                                 @Param("maxAmount") Long maxAmount,
+                                 @Param("start") OffsetDateTime start,
+                                 @Param("end") OffsetDateTime end,
+                                 Pageable pageable);
 }

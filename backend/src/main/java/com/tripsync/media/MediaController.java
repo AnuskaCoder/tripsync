@@ -160,4 +160,97 @@ public class MediaController {
         PageResponse<MediaService.ActivityFeedResponse> response = mediaService.getActivityFeed(tripId, principal.getUserId(), pageable, types);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
+
+    // ============================================
+    // ALBUMS
+    // ============================================
+
+    @GetMapping("/albums")
+    public ResponseEntity<ApiResponse<List<MediaService.AlbumView>>> getAlbums(
+            @PathVariable UUID tripId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success(mediaService.listAlbums(tripId, principal.getUserId())));
+    }
+
+    @PostMapping("/albums")
+    public ResponseEntity<ApiResponse<MediaService.AlbumView>> createAlbum(
+            @PathVariable UUID tripId,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody MediaService.AlbumRequest request) {
+        return ResponseEntity.status(201).body(ApiResponse.success(
+                mediaService.createAlbum(tripId, principal.getUserId(), request), "Album created"));
+    }
+
+    @PatchMapping("/albums/{albumId}")
+    public ResponseEntity<ApiResponse<MediaService.AlbumView>> updateAlbum(
+            @PathVariable UUID tripId, @PathVariable UUID albumId,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody MediaService.AlbumRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                mediaService.updateAlbum(tripId, albumId, principal.getUserId(), request), "Album updated"));
+    }
+
+    @DeleteMapping("/albums/{albumId}")
+    public ResponseEntity<ApiResponse<Void>> deleteAlbum(
+            @PathVariable UUID tripId, @PathVariable UUID albumId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        mediaService.deleteAlbum(tripId, albumId, principal.getUserId());
+        return ResponseEntity.ok(ApiResponse.success(null, "Album deleted"));
+    }
+
+    @PatchMapping("/{mediaId}/album")
+    public ResponseEntity<ApiResponse<MediaService.MediaResponse>> assignAlbum(
+            @PathVariable UUID tripId, @PathVariable UUID mediaId,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody MediaService.AssignAlbumRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                mediaService.assignAlbum(tripId, mediaId, principal.getUserId(), request.albumId()), "Media assigned to album"));
+    }
+
+    @PatchMapping("/{mediaId}/activity")
+    public ResponseEntity<ApiResponse<MediaService.MediaResponse>> linkActivity(
+            @PathVariable UUID tripId, @PathVariable UUID mediaId,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody MediaService.LinkActivityRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                mediaService.linkActivity(tripId, mediaId, principal.getUserId(), request.activityId()), "Media linked to activity"));
+    }
+
+    @PatchMapping("/{mediaId}")
+    public ResponseEntity<ApiResponse<MediaService.MediaResponse>> patchMedia(
+            @PathVariable UUID tripId, @PathVariable UUID mediaId,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody java.util.Map<String, Object> patch) {
+        return ResponseEntity.ok(ApiResponse.success(
+                mediaService.patchMedia(tripId, mediaId, principal.getUserId(), patch), "Media updated"));
+    }
+
+    // ============================================
+    // REACTIONS & DOWNLOAD
+    // ============================================
+
+    @GetMapping("/{mediaId}/reactions")
+    public ResponseEntity<ApiResponse<List<MediaService.ReactionSummaryView>>> getReactions(
+            @PathVariable UUID tripId, @PathVariable UUID mediaId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success(
+                mediaService.getReactions(tripId, mediaId, principal.getUserId())));
+    }
+
+    @PostMapping("/{mediaId}/reactions")
+    public ResponseEntity<ApiResponse<MediaService.ReactionToggleResponse>> toggleReaction(
+            @PathVariable UUID tripId, @PathVariable UUID mediaId,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody MediaService.ReactionRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                mediaService.toggleReaction(tripId, mediaId, principal.getUserId(), request.emoji())));
+    }
+
+    @GetMapping("/{mediaId}/download-url")
+    public ResponseEntity<ApiResponse<MediaService.DownloadUrlResponse>> getDownloadUrl(
+            @PathVariable UUID tripId, @PathVariable UUID mediaId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(ApiResponse.success(
+                mediaService.getDownloadUrl(tripId, mediaId, principal.getUserId())));
+    }
 }

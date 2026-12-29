@@ -340,6 +340,7 @@ export interface Expense {
 }
 
 export interface ExpenseCreateRequest {
+  tripId: UUID;
   title: string;
   amountMinor: number;
   currency?: CurrencyCode;
@@ -349,6 +350,8 @@ export interface ExpenseCreateRequest {
   paidBy: UUID;
   splitMethod?: SplitMethod;
   receiptUrl?: string;
+  customSplits?: ExpenseSplitRequest[];
+  excludedParticipantIds?: UUID[];
 }
 
 export interface ExpenseUpdateRequest {
@@ -362,6 +365,7 @@ export interface ExpenseUpdateRequest {
   splitMethod?: SplitMethod;
   receiptUrl?: string;
   status?: ExpenseStatus;
+  customSplits?: ExpenseSplitRequest[];
 }
 
 export interface ExpenseSplit {
@@ -724,13 +728,13 @@ export interface ActivityProgressUpdate {
 export interface TripPreferences {
   id: UUID;
   tripId: UUID;
-  preferencesJson: Record<string, any>;
+  preferencesJson: Record<string, unknown>;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
 
 export interface TripPreferencesUpdate {
-  preferencesJson: Record<string, any>;
+  preferencesJson: Record<string, unknown>;
 }
 
 export type RecommendationType = 'SAVINGS' | 'OPTIMIZATION' | 'EXPERIENCE' | 'REMINDER';
@@ -743,7 +747,7 @@ export interface AiRecommendation {
   title: string;
   description: string;
   impactEstimateMinor?: number;
-  detailsJson?: Record<string, any>;
+  detailsJson?: Record<string, unknown>;
   status: RecommendationStatus;
   createdAt: ISODateTime;
   dismissedAt?: ISODateTime;
@@ -772,8 +776,8 @@ export interface AiMessage {
 
 export interface ToolCall {
   name: string;
-  arguments: Record<string, any>;
-  result?: any;
+  arguments: Record<string, unknown>;
+  result?: unknown;
 }
 
 export interface AiChatResponse {
@@ -910,5 +914,5 @@ export interface SortConfig<T = string> {
 }
 
 export interface FilterConfig {
-  [key: string]: any;
+  [key: string]: unknown;
 }

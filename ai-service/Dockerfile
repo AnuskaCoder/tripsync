@@ -15,6 +15,7 @@ COPY pyproject.toml .
 RUN pip install --no-cache-dir -e ".[dev]"
 
 COPY app/ ./app/
+COPY prompt_templates/ ./prompt_templates/
 
 RUN useradd -m -u 1000 tripsync && chown -R tripsync:tripsync /app
 USER tripsync

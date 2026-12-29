@@ -1,6 +1,6 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import Optional
 from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -18,9 +18,9 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
 
     # LLM Providers
-    openai_api_key: Optional[str] = None
-    anthropic_api_key: Optional[str] = None
-    gemini_api_key: Optional[str] = None
+    openai_api_key: str | None = None
+    anthropic_api_key: str | None = None
+    gemini_api_key: str | None = None
     default_llm_provider: str = "openai"
     default_llm_model: str = "gpt-4-turbo-preview"
 
@@ -29,12 +29,12 @@ class Settings(BaseSettings):
     backend_ai_api_key: str = "ai-service-secret"
 
     # Redis (optional)
-    redis_url: Optional[str] = None
+    redis_url: str | None = None
 
     # Rate Limiting
     rate_limit_requests_per_minute: int = 60
 
 
-@lru_cache()
+@lru_cache
 def get_settings() -> Settings:
     return Settings()

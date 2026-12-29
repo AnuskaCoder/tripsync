@@ -1,12 +1,13 @@
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import structlog
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
-import logging
-import structlog
-import os
 
-from app.core.config import get_settings
 from app.api.v1.router import router as api_router
+from app.core.config import get_settings
 
 settings = get_settings()
 
@@ -35,7 +36,7 @@ logging.basicConfig(
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Startup
     logging.info("Starting TripSync AI Service")
     yield
@@ -65,7 +66,7 @@ app.include_router(api_router, prefix=settings.api_prefix)
 
 
 @app.get("/")
-async def root():
+async def root() -> dict[str, str]:
     return {
         "service": "TripSync AI Service",
         "version": "1.0.0",
@@ -75,5 +76,5 @@ async def root():
 
 
 @app.get("/health")
-async def health():
+async def health() -> dict[str, str]:
     return {"status": "healthy"}

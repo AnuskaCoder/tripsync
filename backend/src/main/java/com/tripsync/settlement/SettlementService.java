@@ -9,6 +9,8 @@ import com.tripsync.expense.Expense;
 import com.tripsync.expense.ExpenseRepository;
 import com.tripsync.family.Family;
 import com.tripsync.family.FamilyRepository;
+import com.tripsync.notification.NotificationService;
+import com.tripsync.notification.NotificationType;
 import com.tripsync.trip.Trip;
 import com.tripsync.trip.TripParticipant;
 import com.tripsync.trip.TripParticipantRepository;
@@ -41,6 +43,7 @@ public class SettlementService {
     private final ExpenseRepository expenseRepository;
     private final SettlementEngine settlementEngine;
     private final SettlementAuditLogRepository auditLogRepository;
+    private final NotificationService notificationService;
 
     public SettlementEngine.SettlementResult getBalances(UUID tripId, UUID userId) {
         Trip trip = tripRepository.findById(tripId)
@@ -359,6 +362,119 @@ public class SettlementService {
                 .build();
         auditLogRepository.save(log);
     }
+
+    public List<SettlementAuditEntry> getSettlementHistory(UUID tripId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+
+        return auditLogRepository.findByTripId(tripId).stream()
+                .map(entry -> new SettlementAuditEntry(
+                        entry.getId(),
+                        entry.getSettlement() != null ? entry.getSettlement().getId() : null,
+                        entry.getPayment() != null ? entry.getPayment().getId() : null,
+                        entry.getEntityType(),
+                        entry.getFieldName(),
+                        entry.getOldValue(),
+                        entry.getNewValue(),
+                        entry.getChangedBy() != null ? entry.getChangedBy().getId() : null,
+                        entry.getChangedBy() != null ? entry.getChangedBy().getFullName() : "System",
+                        entry.getChangedAt()
+                ))
+                .toList();
+    }
+
+    @Transactional
+    public int sendSettlementReminders(UUID tripId, UUID userId, UUID targetUserId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+
+        SettlementEngine.SettlementResult balances = getBalances(tripId, userId);
+        int sent = 0;
+        for (SettlementEngine.SettlementSuggestion suggestion : balances.getSuggestions()) {
+            UUID fromUserId = suggestion.getFrom() != null ? suggestion.getFrom().getUserId() : null;
+            if (fromUserId == null || (targetUserId != null && !fromUserId.equals(targetUserId))) {
+                continue;
+            }
+            User debtor = userRepository.findById(fromUserId).orElse(null);
+            if (debtor == null) {
+                continue;
+            }
+            String toName = (suggestion.getTo() != null && suggestion.getTo().getUser() != null)
+                    ? suggestion.getTo().getUser().getFullName()
+                    : "recipient";
+            String formatted = String.format("%.2f %s", suggestion.getAmountMinor() / 100.0, trip.getCurrency());
+            notificationService.notifyUser(
+                    debtor,
+                    trip,
+                    NotificationType.SETTLEMENT_REMINDER,
+                    "Settlement reminder: " + trip.getTitle(),
+                    "You owe " + formatted + " to " + toName + ".",
+                    tripId
+            );
+            sent++;
+        }
+        return sent;
+    }
+
+    public String exportSettlementReportCsv(UUID tripId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+
+        SettlementEngine.SettlementResult balances = getBalances(tripId, userId);
+        List<Settlement> settlements = settlementRepository.findByTripId(tripId);
+        List<Payment> payments = paymentRepository.findByTripId(tripId);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("Section,Participant/From,To,Paid,Owed,NetBalance,Amount,Status,Date\n");
+        for (SettlementEngine.ParticipantBalance b : balances.getBalances()) {
+            String userName = b.getUser() != null ? b.getUser().getFullName() : "";
+            sb.append("BALANCE,")
+                    .append(csv(userName)).append(',')
+                    .append(',')
+                    .append(String.format("%.2f", b.getTotalPaidMinor() / 100.0)).append(',')
+                    .append(String.format("%.2f", b.getTotalShareMinor() / 100.0)).append(',')
+                    .append(String.format("%.2f", b.getBalanceMinor() / 100.0)).append(",,,\n");
+        }
+        for (Settlement s : settlements) {
+            sb.append("SETTLEMENT,")
+                    .append(csv(s.getFromUser() != null ? s.getFromUser().getFullName() : "")).append(',')
+                    .append(csv(s.getToUser() != null ? s.getToUser().getFullName() : "")).append(",,,,")
+                    .append(String.format("%.2f", s.getAmountMinor() / 100.0)).append(',')
+                    .append(s.getStatus()).append(',')
+                    .append(s.getSettledAt() != null ? s.getSettledAt() : s.getCreatedAt()).append('\n');
+        }
+        for (Payment p : payments) {
+            sb.append("PAYMENT,")
+                    .append(csv(p.getSender() != null ? p.getSender().getFullName() : "")).append(',')
+                    .append(csv(p.getReceiver() != null ? p.getReceiver().getFullName() : "")).append(",,,,")
+                    .append(String.format("%.2f", p.getAmountMinor() / 100.0)).append(',')
+                    .append(p.getStatus()).append(',')
+                    .append(p.getPaymentDate()).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String csv(String value) {
+        if (value == null) return "";
+        String escaped = value.replace("\"", "\"\"");
+        return "\"" + escaped + "\"";
+    }
+
+    public record SettlementAuditEntry(
+            UUID id,
+            UUID settlementId,
+            UUID paymentId,
+            String entityType,
+            String fieldName,
+            String oldValue,
+            String newValue,
+            UUID changedById,
+            String changedByName,
+            OffsetDateTime changedAt
+    ) {}
 
     private <T> Page<T> toPage(List<T> items, Pageable pageable) {
         int start = (int) Math.min(pageable.getOffset(), items.size());

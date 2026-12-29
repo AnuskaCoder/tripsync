@@ -1,14 +1,31 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { Menu, X, LogOut, User, Settings, Home, Briefcase, BarChart2, Bell } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { cn } from '@/utils/cn';
+import { notificationApi } from '@/services/notificationApi';
 
 export function MainLayout() {
   const location = useLocation();
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const count = await notificationApi.getUnreadCount();
+        if (!cancelled) setUnreadCount(count);
+      } catch {
+        // keep last count
+      }
+    };
+    load();
+    const interval = setInterval(load, 30000);
+    return () => { cancelled = true; clearInterval(interval); };
+  }, [location.pathname]);
 
   const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: Home },
@@ -74,6 +91,9 @@ export function MainLayout() {
                     >
                       <Icon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
                       {item.name}
+                      {item.href === '/notifications' && unreadCount > 0 && (
+                        <span className="ml-auto min-w-[20px] px-1.5 py-0.5 rounded-full bg-red-500 text-white text-xs font-semibold text-center">{unreadCount > 99 ? '99+' : unreadCount}</span>
+                      )}
                     </Link>
                   </li>
                 );
@@ -134,6 +154,16 @@ export function MainLayout() {
           <div className="flex-1" />
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/notifications"
+              className="relative p-2 rounded-lg text-navy-600 hover:bg-navy-100"
+              aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+            >
+              <Bell className="h-5 w-5" aria-hidden="true" />
+              {unreadCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[18px] px-1 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-semibold text-center leading-none">{unreadCount > 99 ? '99+' : unreadCount}</span>
+              )}
+            </Link>
             <div className="relative">
               <button
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-navy-600 hover:bg-navy-100"

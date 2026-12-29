@@ -22,6 +22,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,17 +46,20 @@ public class MediaService {
     private final TripRepository tripRepository;
     private final TripParticipantRepository participantRepository;
     private final UserRepository userRepository;
+    private final MediaAlbumRepository albumRepository;
+    private final MediaReactionRepository reactionRepository;
+    private final com.tripsync.trip.ItineraryActivityRepository activityRepository;
 
     private final S3Client s3Client;
     private final S3Presigner s3Presigner;
 
-    @Value("${storage.bucket:tripsync-media}")
+    @Value("${app.s3.bucket:tripsync-media}")
     private String bucket;
 
-    @Value("${storage.region:us-east-1}")
+    @Value("${app.s3.region:us-east-1}")
     private String region;
 
-    @Value("${storage.endpoint:}")
+    @Value("${app.s3.endpoint:}")
     private String endpoint;
 
     private static final long MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
@@ -114,6 +118,51 @@ public class MediaService {
 
         log.info("Media uploaded: {} by user {} for trip {}", media.getId(), userId, tripId);
         return toResponse(media, userId);
+    }
+
+    // ============================================
+    // DIRECT MULTIPART UPLOAD (receipts, avatars)
+    // ============================================
+
+    public String uploadFile(UUID tripId, UUID userId, MultipartFile file, String prefix) {
+        if (file == null || file.isEmpty()) {
+            throw new TripSyncException(ErrorCode.INVALID_INPUT, "File is required");
+        }
+        if (file.getSize() > MAX_FILE_SIZE) {
+            throw new TripSyncException(ErrorCode.FILE_TOO_LARGE, "File size exceeds 50MB limit");
+        }
+        String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
+        String ext = "";
+        String name = file.getOriginalFilename() != null ? file.getOriginalFilename() : "file";
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) ext = name.substring(dot);
+        String key = String.format("%s/%s/%s/%s%s",
+                tripId != null ? "trips/" + tripId : "users",
+                prefix != null ? prefix : "misc", userId, UUID.randomUUID(), ext);
+        try {
+            s3Client.putObject(PutObjectRequest.builder()
+                            .bucket(bucket).key(key).contentType(contentType).build(),
+                    RequestBody.fromInputStream(file.getInputStream(), file.getSize()));
+        } catch (IOException e) {
+            throw new TripSyncException(ErrorCode.INTERNAL_ERROR, "Failed to read uploaded file", e);
+        }
+        return getPublicUrl(key);
+    }
+
+    public DownloadUrlResponse getDownloadUrl(UUID tripId, UUID mediaId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        Media media = mediaRepository.findByIdAndTripId(mediaId, tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.MEDIA_NOT_FOUND));
+        String key = extractKeyFromUrl(media.getFileUrl());
+        OffsetDateTime expiresAt = OffsetDateTime.now().plusMinutes(60);
+        if (key == null) return new DownloadUrlResponse(media.getFileUrl(), expiresAt);
+        GetObjectPresignRequest presign = GetObjectPresignRequest.builder()
+                .signatureDuration(Duration.ofMinutes(60))
+                .getObjectRequest(b -> b.bucket(bucket).key(key))
+                .build();
+        return new DownloadUrlResponse(s3Presigner.presignGetObject(presign).url().toString(), expiresAt);
     }
 
     // ============================================
@@ -200,6 +249,195 @@ public class MediaService {
         }
 
         log.info("Media deleted: {} by user {}", mediaId, userId);
+    }
+
+    // ============================================
+    // ALBUMS
+    // ============================================
+
+    public List<AlbumView> listAlbums(UUID tripId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        return albumRepository.findByTripIdOrderByCreatedAtAsc(tripId).stream().map(this::toAlbumView).toList();
+    }
+
+    @Transactional
+    public AlbumView createAlbum(UUID tripId, UUID userId, AlbumRequest request) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        if (request.name() == null || request.name().isBlank()) {
+            throw new TripSyncException(ErrorCode.INVALID_INPUT, "Album name is required");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.USER_NOT_FOUND));
+        MediaAlbum album = albumRepository.save(MediaAlbum.builder()
+                .trip(trip).name(request.name()).description(request.description()).createdBy(user).build());
+        return toAlbumView(album);
+    }
+
+    @Transactional
+    public void deleteAlbum(UUID tripId, UUID albumId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        MediaAlbum album = albumRepository.findByIdAndTripId(albumId, tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Album not found"));
+        if (!album.getCreatedBy().getId().equals(userId)) {
+            TripParticipant participant = participantRepository.findByTripIdAndUserId(tripId, userId)
+                    .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_ACCESS_DENIED));
+            if (participant.getRole() != com.tripsync.trip.ParticipantRole.CREATOR &&
+                participant.getRole() != com.tripsync.trip.ParticipantRole.ORGANIZER) {
+                throw new TripSyncException(ErrorCode.ACCESS_DENIED);
+            }
+        }
+        albumRepository.delete(album);
+    }
+
+    @Transactional
+    public MediaResponse assignAlbum(UUID tripId, UUID mediaId, UUID userId, UUID albumId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        Media media = mediaRepository.findByIdAndTripId(mediaId, tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.MEDIA_NOT_FOUND));
+        if (albumId == null) {
+            media.setAlbum(null);
+        } else {
+            media.setAlbum(albumRepository.findByIdAndTripId(albumId, tripId)
+                    .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Album not found")));
+        }
+        return toResponse(mediaRepository.save(media), userId);
+    }
+
+    @Transactional
+    public MediaResponse linkActivity(UUID tripId, UUID mediaId, UUID userId, UUID activityId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        Media media = mediaRepository.findByIdAndTripId(mediaId, tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.MEDIA_NOT_FOUND));
+        if (activityId == null) {
+            media.setActivity(null);
+        } else {
+            var activity = activityRepository.findById(activityId)
+                    .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Activity not found"));
+            if (activity.getDay() == null || activity.getDay().getItinerary() == null
+                    || activity.getDay().getItinerary().getTrip() == null
+                    || !tripId.equals(activity.getDay().getItinerary().getTrip().getId())) {
+                throw new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Activity not found in this trip");
+            }
+            media.setActivity(activity);
+        }
+        return toResponse(mediaRepository.save(media), userId);
+    }
+
+    // ============================================
+    // REACTIONS
+    // ============================================
+
+    public List<ReactionSummaryView> getReactions(UUID tripId, UUID mediaId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        mediaRepository.findByIdAndTripId(mediaId, tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.MEDIA_NOT_FOUND));
+        Map<String, long[]> counts = new LinkedHashMap<>();
+        for (MediaReaction r : reactionRepository.findByMediaId(mediaId)) {
+            long[] agg = counts.computeIfAbsent(r.getEmoji(), k -> new long[]{0L, 0L});
+            agg[0]++;
+            if (r.getUser() != null && r.getUser().getId().equals(userId)) agg[1] = 1L;
+        }
+        return counts.entrySet().stream()
+                .map(e -> new ReactionSummaryView(e.getKey(), e.getValue()[0], e.getValue()[1] == 1L))
+                .toList();
+    }
+
+    private Map<String, Long> reactionCounts(UUID mediaId) {
+        Map<String, Long> counts = new HashMap<>();
+        if (mediaId == null) return counts;
+        for (MediaReaction r : reactionRepository.findByMediaId(mediaId)) counts.merge(r.getEmoji(), 1L, Long::sum);
+        return counts;
+    }
+
+    @Transactional
+    public ReactionToggleResponse toggleReaction(UUID tripId, UUID mediaId, UUID userId, String emoji) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        Media media = mediaRepository.findByIdAndTripId(mediaId, tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.MEDIA_NOT_FOUND));
+        if (emoji == null || emoji.isBlank() || emoji.length() > 16) {
+            throw new TripSyncException(ErrorCode.INVALID_INPUT, "Invalid emoji reaction");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.USER_NOT_FOUND));
+        var existing = reactionRepository.findByMediaIdAndUserIdAndEmoji(mediaId, userId, emoji);
+        boolean reacted;
+        if (existing.isPresent()) {
+            reactionRepository.delete(existing.get());
+            reacted = false;
+        } else {
+            reactionRepository.save(MediaReaction.builder().media(media).user(user).emoji(emoji).build());
+            reacted = true;
+        }
+        Map<String, Long> counts = new HashMap<>();
+        for (MediaReaction r : reactionRepository.findByMediaId(mediaId)) counts.merge(r.getEmoji(), 1L, Long::sum);
+        return new ReactionToggleResponse(emoji, reacted, reacted, counts.getOrDefault(emoji, 0L), counts);
+    }
+
+    @Transactional
+    public AlbumView updateAlbum(UUID tripId, UUID albumId, UUID userId, AlbumRequest request) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        MediaAlbum album = albumRepository.findByIdAndTripId(albumId, tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Album not found"));
+        if (request.name() != null && !request.name().isBlank()) album.setName(request.name());
+        if (request.description() != null) album.setDescription(request.description());
+        return toAlbumView(albumRepository.save(album));
+    }
+
+    @Transactional
+    public MediaResponse patchMedia(UUID tripId, UUID mediaId, UUID userId, Map<String, Object> patch) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        checkTripAccess(trip, userId);
+        Media media = mediaRepository.findByIdAndTripId(mediaId, tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.MEDIA_NOT_FOUND));
+        if (patch != null) {
+            if (patch.containsKey("caption")) {
+                Object v = patch.get("caption");
+                media.setCaption(v != null ? v.toString() : null);
+            }
+            if (patch.containsKey("albumId")) {
+                Object v = patch.get("albumId");
+                if (v == null) {
+                    media.setAlbum(null);
+                } else {
+                    media.setAlbum(albumRepository.findByIdAndTripId(UUID.fromString(v.toString()), tripId)
+                            .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Album not found")));
+                }
+            }
+            if (patch.containsKey("activityId")) {
+                Object v = patch.get("activityId");
+                if (v == null) {
+                    media.setActivity(null);
+                } else {
+                    media.setActivity(activityRepository.findById(UUID.fromString(v.toString()))
+                            .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Activity not found")));
+                }
+            }
+        }
+        return toResponse(mediaRepository.save(media), userId);
+    }
+
+    private AlbumView toAlbumView(MediaAlbum a) {
+        return new AlbumView(a.getId(), a.getTrip().getId(), a.getName(), a.getDescription(),
+                a.getCreatedBy() != null ? a.getCreatedBy().getId() : null,
+                a.getCreatedBy() != null ? a.getCreatedBy().getFullName() : null,
+                a.getCreatedAt(), a.getUpdatedAt());
     }
 
     // ============================================
@@ -476,6 +714,10 @@ public class MediaService {
                 .liked(liked)
                 .createdAt(media.getCreatedAt())
                 .updatedAt(media.getUpdatedAt())
+                .albumId(media.getAlbum() != null ? media.getAlbum().getId() : null)
+                .albumName(media.getAlbum() != null ? media.getAlbum().getName() : null)
+                .activityId(media.getActivity() != null ? media.getActivity().getId() : null)
+                .reactionCounts(reactionCounts(media.getId()))
                 .build();
     }
 
@@ -558,7 +800,11 @@ public class MediaService {
         Integer commentsCount,
         Boolean liked,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime updatedAt,
+        UUID albumId,
+        String albumName,
+        UUID activityId,
+        Map<String, Long> reactionCounts
     ) {}
 
     @Builder
@@ -578,6 +824,28 @@ public class MediaService {
         Boolean liked,
         Integer likesCount
     ) {}
+
+    public record AlbumRequest(String name, String description) {}
+
+    public record AlbumView(UUID id, UUID tripId, String name, String description,
+                            UUID createdById, String createdByName,
+                            OffsetDateTime createdAt, OffsetDateTime updatedAt) {}
+
+    public record ReactionRequest(String emoji) {}
+
+    public record ReactionToggleRequest(String emoji) {}
+
+    public record ReactionView(UUID id, UUID mediaId, UUID userId, String userName, String emoji, OffsetDateTime createdAt) {}
+
+    public record ReactionToggleResponse(String emoji, boolean reacted, boolean userReacted, long count, Map<String, Long> countsByEmoji) {}
+
+    public record ReactionSummaryView(String emoji, long count, boolean userReacted) {}
+
+    public record AssignAlbumRequest(UUID albumId) {}
+
+    public record LinkActivityRequest(UUID activityId) {}
+
+    public record DownloadUrlResponse(String url, OffsetDateTime expiresAt) {}
 
     @Builder
     public record ActivityFeedResponse(

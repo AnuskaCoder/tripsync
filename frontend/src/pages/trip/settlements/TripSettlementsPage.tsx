@@ -1,12 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Users, ArrowRight, ArrowLeft, Minus, Plus, CheckCircle, AlertTriangle, CreditCard, MoreVertical, RefreshCw, Calculator, QrCode, ExternalLink, Loader2, X, Wifi, WifiOff } from 'lucide-react';
+import { Users, ArrowRight, Plus, CheckCircle, AlertTriangle, CreditCard, RefreshCw, Calculator, ExternalLink, Loader2, X, Bell, Download } from 'lucide-react';
 import { useState } from 'react';
 import { formatCurrency, formatDate, cn } from '@/utils/cn';
 import { settlementApi } from '@/services/settlementApi';
-import type { ParticipantBalance, SettlementSuggestion, SettlementEngineResult, Settlement, SettlementCreateRequest, SettlementConfirmRequest, Payment, PaymentCreateRequest, PaymentVerifyRequest, UpiIntentRequest, UpiIntentResponse } from '@/types';
+import { tripApi } from '@/services/tripApi';
+import type { SettlementSuggestion, Settlement, SettlementCreateRequest, SettlementConfirmRequest, Payment, PaymentCreateRequest, PaymentVerifyRequest, UpiIntentRequest, UpiIntentResponse, TripParticipant, PaymentMethod, CurrencyCode } from '@/types';
 import { useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Button, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from '@/components/ui';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, Button, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from '@/components/ui';
+
+type ApiErrorLike = { response?: { data?: { message?: string } }; message?: string };
 
 const paymentMethodLabels: Record<string, string> = {
   UPI: 'UPI',
@@ -31,8 +34,15 @@ export function TripSettlementsPage() {
   const [isSettlementFormOpen, setIsSettlementFormOpen] = useState(false);
   const [isPaymentFormOpen, setIsPaymentFormOpen] = useState(false);
   const [selectedSuggestion, setSelectedSuggestion] = useState<SettlementSuggestion | null>(null);
-  const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
   const [upiIntent, setUpiIntent] = useState<UpiIntentResponse | null>(null);
+
+  const { data: participantsPage } = useQuery({
+    queryKey: ['trip-participants', tripId],
+    queryFn: () => tripApi.getParticipants(tripId!),
+    enabled: !!tripId,
+  });
+
+  const participants = participantsPage?.content ?? [];
 
   // Fetch balances and suggestions
   const { data: balancesData, isLoading: balancesLoading, error: balancesError, refetch: refetchBalances } = useQuery({
@@ -43,7 +53,7 @@ export function TripSettlementsPage() {
   });
 
   // Fetch settlements
-  const { data: settlementsData, isLoading: settlementsLoading, refetch: refetchSettlements } = useQuery({
+  const { data: settlementsData, refetch: refetchSettlements } = useQuery({
     queryKey: ['settlements', 'list', tripId],
     queryFn: () => settlementApi.getSettlements(tripId!),
     enabled: !!tripId,
@@ -51,7 +61,7 @@ export function TripSettlementsPage() {
   });
 
   // Fetch payments
-  const { data: paymentsData, isLoading: paymentsLoading, refetch: refetchPayments } = useQuery({
+  const { data: paymentsData, refetch: refetchPayments } = useQuery({
     queryKey: ['settlements', 'payments', tripId],
     queryFn: () => settlementApi.getPayments(tripId!),
     enabled: !!tripId,
@@ -67,10 +77,37 @@ export function TripSettlementsPage() {
       toast.success('Settlement request created');
       setIsSettlementFormOpen(false);
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to create settlement');
     },
   });
+
+  const remindMutation = useMutation({
+    mutationFn: (targetUserId?: string) => settlementApi.sendReminder(tripId!, targetUserId),
+    onSuccess: (res) => {
+      toast.success(`Sent ${res.remindersSent} settlement reminder(s)`);
+    },
+    onError: (error: ApiErrorLike) => {
+      toast.error(error.response?.data?.message || 'Failed to send reminders');
+    },
+  });
+
+  const handleExportCsv = async () => {
+    try {
+      const blob = await settlementApi.exportCsv(tripId!);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `trip-settlements-${tripId}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Settlement report exported');
+    } catch {
+      toast.error('Failed to export settlement report');
+    }
+  };
 
   // Confirm settlement mutation
   const confirmSettlementMutation = useMutation({
@@ -81,7 +118,7 @@ export function TripSettlementsPage() {
       queryClient.invalidateQueries({ queryKey: ['settlements', 'balances', tripId] });
       toast.success('Settlement confirmed');
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to confirm settlement');
     },
   });
@@ -93,7 +130,7 @@ export function TripSettlementsPage() {
       queryClient.invalidateQueries({ queryKey: ['settlements', 'list', tripId] });
       toast.success('Settlement cancelled');
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to cancel settlement');
     },
   });
@@ -107,7 +144,7 @@ export function TripSettlementsPage() {
       toast.success('Payment recorded');
       setIsPaymentFormOpen(false);
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to record payment');
     },
   });
@@ -120,9 +157,8 @@ export function TripSettlementsPage() {
       queryClient.invalidateQueries({ queryKey: ['settlements', 'payments', tripId] });
       queryClient.invalidateQueries({ queryKey: ['settlements', 'balances', tripId] });
       toast.success('Payment verified');
-      setSelectedPayment(null);
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to verify payment');
     },
   });
@@ -133,7 +169,7 @@ export function TripSettlementsPage() {
     onSuccess: (data) => {
       setUpiIntent(data);
     },
-    onError: (error: any) => {
+    onError: (error: ApiErrorLike) => {
       toast.error(error.response?.data?.message || 'Failed to generate UPI intent');
     },
   });
@@ -221,16 +257,32 @@ export function TripSettlementsPage() {
           <h1 className="text-2xl font-bold text-navy-900">Settlements</h1>
           <p className="text-navy-600 mt-1">Track who owes what and settle up</p>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 text-sm text-navy-500">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 text-sm text-navy-500 mr-2">
             <span className={cn(
               'relative flex h-2 w-2 rounded-full',
               'bg-green-500'
             )} />
             <span>Live</span>
           </div>
-          <Button variant="outline" onClick={() => { refetchBalances(); refetchSettlements(); refetchPayments(); }}>
-            <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
+          <Button variant="outline" size="sm" onClick={() => handleOpenSettlementForm()}>
+            <Plus className="h-4 w-4 mr-1" aria-hidden="true" />
+            Manual Settlement
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleOpenPaymentForm}>
+            <CreditCard className="h-4 w-4 mr-1" aria-hidden="true" />
+            Record Payment
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => remindMutation.mutate(undefined)} disabled={remindMutation.isPending}>
+            <Bell className="h-4 w-4 mr-1" aria-hidden="true" />
+            Remind All
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportCsv}>
+            <Download className="h-4 w-4 mr-1" aria-hidden="true" />
+            Export CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => { refetchBalances(); refetchSettlements(); refetchPayments(); }}>
+            <RefreshCw className="h-4 w-4 mr-1" aria-hidden="true" />
             Refresh
           </Button>
         </div>
@@ -518,6 +570,7 @@ export function TripSettlementsPage() {
             </DialogHeader>
             <SettlementForm
               suggestion={selectedSuggestion}
+              participants={participants}
               onSubmit={(data) => createSettlementMutation.mutate(data)}
               onClose={() => { setIsSettlementFormOpen(false); setSelectedSuggestion(null); }}
               isLoading={createSettlementMutation.isPending}
@@ -532,6 +585,7 @@ export function TripSettlementsPage() {
               <DialogTitle>Record Payment</DialogTitle>
             </DialogHeader>
             <PaymentForm
+              participants={participants}
               onSubmit={(data) => recordPaymentMutation.mutate(data)}
               onClose={() => setIsPaymentFormOpen(false)}
               isLoading={recordPaymentMutation.isPending}
@@ -545,12 +599,13 @@ export function TripSettlementsPage() {
 
 interface SettlementFormProps {
   suggestion: SettlementSuggestion | null;
+  participants: TripParticipant[];
   onSubmit: (data: SettlementCreateRequest) => void;
   onClose: () => void;
   isLoading: boolean;
 }
 
-function SettlementForm({ suggestion, onSubmit, onClose, isLoading }: SettlementFormProps) {
+function SettlementForm({ suggestion, participants, onSubmit, onClose, isLoading }: SettlementFormProps) {
   const [formData, setFormData] = useState<SettlementCreateRequest>({
     fromUserId: suggestion?.from.userId || '',
     toUserId: suggestion?.to.userId || '',
@@ -560,7 +615,7 @@ function SettlementForm({ suggestion, onSubmit, onClose, isLoading }: Settlement
     notes: '',
   });
 
-  const handleChange = (field: string, value: any) => {
+  const handleChange = <K extends keyof SettlementCreateRequest>(field: K, value: SettlementCreateRequest[K]) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
@@ -582,7 +637,9 @@ function SettlementForm({ suggestion, onSubmit, onClose, isLoading }: Settlement
               {suggestion ? (
                 <SelectItem value={suggestion.from.userId}>{suggestion.from.user.fullName} (Payer)</SelectItem>
               ) : (
-                <SelectItem value="">Select participant...</SelectItem>
+                participants.map((p) => (
+                  <SelectItem key={p.userId} value={p.userId}>{p.user.fullName}</SelectItem>
+                ))
               )}
             </SelectContent>
           </Select>
@@ -597,7 +654,9 @@ function SettlementForm({ suggestion, onSubmit, onClose, isLoading }: Settlement
               {suggestion ? (
                 <SelectItem value={suggestion.to.userId}>{suggestion.to.user.fullName} (Receiver)</SelectItem>
               ) : (
-                <SelectItem value="">Select participant...</SelectItem>
+                participants.map((p) => (
+                  <SelectItem key={p.userId} value={p.userId}>{p.user.fullName}</SelectItem>
+                ))
               )}
             </SelectContent>
           </Select>
@@ -618,7 +677,7 @@ function SettlementForm({ suggestion, onSubmit, onClose, isLoading }: Settlement
         </div>
         <div>
           <Label htmlFor="paymentMethod">Method</Label>
-          <Select value={formData.paymentMethod} onValueChange={(v) => handleChange('paymentMethod', v)}>
+          <Select value={formData.paymentMethod} onValueChange={(v) => handleChange('paymentMethod', v as PaymentMethod)}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
@@ -670,12 +729,13 @@ function SettlementForm({ suggestion, onSubmit, onClose, isLoading }: Settlement
 }
 
 interface PaymentFormProps {
+  participants: TripParticipant[];
   onSubmit: (data: PaymentCreateRequest) => void;
   onClose: () => void;
   isLoading: boolean;
 }
 
-function PaymentForm({ onSubmit, onClose, isLoading }: PaymentFormProps) {
+function PaymentForm({ participants, onSubmit, onClose, isLoading }: PaymentFormProps) {
   const [formData, setFormData] = useState<PaymentCreateRequest>({
     senderId: '',
     receiverId: '',
@@ -686,7 +746,7 @@ function PaymentForm({ onSubmit, onClose, isLoading }: PaymentFormProps) {
     idempotencyKey: `payment_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
   });
 
-  const handleChange = (field: string, value: any) => {
+  const handleChange = <K extends keyof PaymentCreateRequest>(field: K, value: PaymentCreateRequest[K]) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
@@ -705,7 +765,9 @@ function PaymentForm({ onSubmit, onClose, isLoading }: PaymentFormProps) {
               <SelectValue placeholder="Select sender" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Select participant...</SelectItem>
+              {participants.map((p) => (
+                <SelectItem key={p.userId} value={p.userId}>{p.user.fullName}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -716,7 +778,9 @@ function PaymentForm({ onSubmit, onClose, isLoading }: PaymentFormProps) {
               <SelectValue placeholder="Select receiver" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">Select participant...</SelectItem>
+              {participants.map((p) => (
+                <SelectItem key={p.userId} value={p.userId}>{p.user.fullName}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -735,7 +799,7 @@ function PaymentForm({ onSubmit, onClose, isLoading }: PaymentFormProps) {
         </div>
         <div>
           <Label htmlFor="currency">Currency</Label>
-          <Select value={formData.currency} onValueChange={(v) => handleChange('currency', v)}>
+          <Select value={formData.currency} onValueChange={(v) => handleChange('currency', v as CurrencyCode)}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
@@ -749,7 +813,7 @@ function PaymentForm({ onSubmit, onClose, isLoading }: PaymentFormProps) {
         </div>
         <div>
           <Label htmlFor="method">Method</Label>
-          <Select value={formData.method} onValueChange={(v) => handleChange('method', v)}>
+          <Select value={formData.method} onValueChange={(v) => handleChange('method', v as PaymentMethod)}>
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>

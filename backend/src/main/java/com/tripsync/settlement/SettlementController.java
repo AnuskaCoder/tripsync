@@ -7,11 +7,14 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -114,5 +117,36 @@ public class SettlementController {
                 .qrCodeData(intent.getQrCodeData())
                 .build();
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @GetMapping("/history")
+    public ResponseEntity<ApiResponse<List<SettlementService.SettlementAuditEntry>>> getHistory(
+            @PathVariable UUID tripId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                settlementService.getSettlementHistory(tripId, principal.getUserId())));
+    }
+
+    @PostMapping("/remind")
+    public ResponseEntity<ApiResponse<Map<String, Integer>>> sendReminder(
+            @PathVariable UUID tripId,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(required = false) UUID targetUserId
+    ) {
+        int sent = settlementService.sendSettlementReminders(tripId, principal.getUserId(), targetUserId);
+        return ResponseEntity.ok(ApiResponse.success(Map.of("remindersSent", sent), "Settlement reminders sent"));
+    }
+
+    @GetMapping(value = "/export", produces = "text/csv")
+    public ResponseEntity<String> exportCsv(
+            @PathVariable UUID tripId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        String csv = settlementService.exportSettlementReportCsv(tripId, principal.getUserId());
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"trip-settlements-" + tripId + ".csv\"")
+                .contentType(MediaType.parseMediaType("text/csv"))
+                .body(csv);
     }
 }

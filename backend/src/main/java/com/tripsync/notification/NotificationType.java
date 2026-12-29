@@ -1,0 +1,13 @@
+package com.tripsync.notification;
+
+public enum NotificationType {
+    TRIP_INVITATION,
+    NEW_PARTICIPANT,
+    NEW_EXPENSE,
+    EXPENSE_MODIFIED,
+    SETTLEMENT_REMINDER,
+    PAYMENT_CONFIRMED,
+    TRIP_ANNOUNCEMENT,
+    UPCOMING_ACTIVITY,
+    AI_RECOMMENDATION
+}

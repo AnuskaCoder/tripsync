@@ -9,6 +9,8 @@ import com.tripsync.ai.RecommendationStatus;
 import com.tripsync.trip.Trip;
 import com.tripsync.trip.TripItinerary;
 import com.tripsync.trip.TripItineraryRepository;
+import com.tripsync.trip.TripParticipantRepository;
+import com.tripsync.trip.TripRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -30,6 +32,19 @@ public class AiController {
     private final AiConversationRepository conversationRepository;
     private final TripPreferencesRepository preferencesRepository;
     private final TripItineraryRepository itineraryRepository;
+    private final TripRepository tripRepository;
+    private final TripParticipantRepository participantRepository;
+
+    private void verifyTripAccess(UUID tripId, UUID userId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_NOT_FOUND));
+        if (trip.getCreator().getId().equals(userId)) {
+            return;
+        }
+        participantRepository.findByTripIdAndUserId(tripId, userId)
+                .filter(p -> p.isActive())
+                .orElseThrow(() -> new TripSyncException(ErrorCode.TRIP_ACCESS_DENIED));
+    }
 
     // ============================================
     // ITINERARY
@@ -50,6 +65,7 @@ public class AiController {
             @PathVariable UUID tripId,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        verifyTripAccess(tripId, principal.getUserId());
         List<TripItinerary> itineraries = itineraryRepository.findByTripId(tripId);
         return ResponseEntity.ok(ApiResponse.success(itineraries));
     }
@@ -59,6 +75,7 @@ public class AiController {
             @PathVariable UUID tripId,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        verifyTripAccess(tripId, principal.getUserId());
         TripItinerary itinerary = itineraryRepository.findActiveByTripId(tripId)
                 .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "No active itinerary"));
         return ResponseEntity.ok(ApiResponse.success(itinerary));
@@ -70,6 +87,7 @@ public class AiController {
             @PathVariable UUID itineraryId,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        verifyTripAccess(tripId, principal.getUserId());
         TripItinerary itinerary = itineraryRepository.findByIdAndTripId(itineraryId, tripId)
                 .orElseThrow(() -> new TripSyncException(ErrorCode.RESOURCE_NOT_FOUND, "Itinerary not found"));
         
@@ -95,6 +113,7 @@ public class AiController {
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CategorizeRequest request
     ) {
+        verifyTripAccess(tripId, principal.getUserId());
         String category = aiCopilotService.categorizeExpense(
                 request.title(), request.description(), request.amountMinor(), request.currency()
         );
@@ -120,6 +139,7 @@ public class AiController {
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) RecommendationStatus status
     ) {
+        verifyTripAccess(tripId, principal.getUserId());
         List<AiRecommendation> recommendations;
         if (status != null) {
             recommendations = recommendationRepository.findByTripIdAndStatus(tripId, status);
@@ -171,6 +191,7 @@ public class AiController {
             @PathVariable UUID tripId,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        verifyTripAccess(tripId, principal.getUserId());
         List<AiConversation> conversations = conversationRepository.findByTripIdAndUserId(tripId, principal.getUserId())
                 .stream().toList();
         return ResponseEntity.ok(ApiResponse.success(conversations));
@@ -185,6 +206,7 @@ public class AiController {
             @PathVariable UUID tripId,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        verifyTripAccess(tripId, principal.getUserId());
         TripPreferences prefs = preferencesRepository.findByTripId(tripId)
                 .orElseGet(() -> TripPreferences.builder().trip(Trip.builder().id(tripId).build()).preferencesJson("{}").build());
         return ResponseEntity.ok(ApiResponse.success(prefs));
@@ -196,6 +218,7 @@ public class AiController {
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody PreferencesUpdateRequest request
     ) {
+        verifyTripAccess(tripId, principal.getUserId());
         TripPreferences prefs = preferencesRepository.findByTripId(tripId)
                 .orElseGet(() -> {
                     Trip trip = Trip.builder().id(tripId).build();

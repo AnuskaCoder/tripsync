@@ -19,7 +19,7 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_URL
-        value: https://tripsync-frontend.onrender.com
+        value: https://tripsync-psi-puce.vercel.app
       - key: AI_SERVICE_URL
         value: https://tripsync-ai.onrender.com
       - key: AI_SERVICE_API_KEY

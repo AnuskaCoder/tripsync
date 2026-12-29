@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { api } from './api';
 import type { 
   Media, MediaUploadResponse, MediaConfirmRequest, MediaUpdateRequest,
@@ -5,6 +6,31 @@ import type {
   LikeResponse, ActivityFeed, ActivityType,
   PageResponse
 } from '@/types';
+
+export interface MediaAlbum {
+  id: string;
+  tripId: string;
+  name: string;
+  description?: string | null;
+  [key: string]: unknown;
+}
+
+export interface MediaReaction {
+  emoji: string;
+  count: number;
+  userReacted: boolean;
+}
+
+export interface MediaDownloadUrl {
+  url: string;
+  expiresAt: string;
+}
+
+export interface MediaUpdatePayload {
+  caption?: string;
+  albumId?: string | null;
+  activityId?: string | null;
+}
 
 export const mediaApi = {
   // Upload
@@ -38,7 +64,7 @@ export const mediaApi = {
   },
 
   async uploadToStorage(uploadUrl: string, file: File, onProgress?: (progress: number) => void): Promise<void> {
-    await api.put(uploadUrl, file, {
+    await axios.put(uploadUrl, file, {
       headers: { 'Content-Type': file.type },
       onUploadProgress: (progressEvent) => {
         if (onProgress && progressEvent.total) {
@@ -59,8 +85,59 @@ export const mediaApi = {
     return response.data;
   },
 
-  async updateMedia(tripId: string, mediaId: string, data: MediaUpdateRequest): Promise<Media> {
-    const response = await api.put<Media>(`/v1/trips/${tripId}/media/${mediaId}`, data);
+  async updateMedia(tripId: string, mediaId: string, data: MediaUpdateRequest | MediaUpdatePayload): Promise<Media> {
+    try {
+      const response = await api.patch<Media>(`/v1/trips/${tripId}/media/${mediaId}`, data);
+      return response.data;
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 405 || status === 404) {
+        const response = await api.put<Media>(`/v1/trips/${tripId}/media/${mediaId}`, data);
+        return response.data;
+      }
+      throw error;
+    }
+  },
+
+  // Albums
+  async getAlbums(tripId: string): Promise<MediaAlbum[]> {
+    const response = await api.get<MediaAlbum[] | PageResponse<MediaAlbum>>(`/v1/trips/${tripId}/media/albums`);
+    const data = response.data as unknown;
+    if (Array.isArray(data)) return data as MediaAlbum[];
+    const content = (data as { content?: MediaAlbum[] })?.content;
+    return Array.isArray(content) ? content : [];
+  },
+
+  async createAlbum(tripId: string, data: { name: string; description?: string }): Promise<MediaAlbum> {
+    const response = await api.post<MediaAlbum>(`/v1/trips/${tripId}/media/albums`, data);
+    return response.data;
+  },
+
+  async updateAlbum(tripId: string, albumId: string, data: { name: string; description?: string }): Promise<MediaAlbum> {
+    const response = await api.patch<MediaAlbum>(`/v1/trips/${tripId}/media/albums/${albumId}`, data);
+    return response.data;
+  },
+
+  async deleteAlbum(tripId: string, albumId: string): Promise<void> {
+    await api.delete(`/v1/trips/${tripId}/media/albums/${albumId}`);
+  },
+
+  // Reactions & download
+  async toggleReaction(tripId: string, mediaId: string, emoji: string): Promise<unknown> {
+    const response = await api.post(`/v1/trips/${tripId}/media/${mediaId}/reactions`, { emoji });
+    return response.data;
+  },
+
+  async getReactions(tripId: string, mediaId: string): Promise<MediaReaction[]> {
+    const response = await api.get<MediaReaction[] | { content?: MediaReaction[] }>(`/v1/trips/${tripId}/media/${mediaId}/reactions`);
+    const data = response.data as unknown;
+    if (Array.isArray(data)) return data as MediaReaction[];
+    const content = (data as { content?: MediaReaction[] })?.content;
+    return Array.isArray(content) ? content : [];
+  },
+
+  async getDownloadUrl(tripId: string, mediaId: string): Promise<MediaDownloadUrl> {
+    const response = await api.get<MediaDownloadUrl>(`/v1/trips/${tripId}/media/${mediaId}/download-url`);
     return response.data;
   },
 

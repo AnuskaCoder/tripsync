@@ -22,7 +22,11 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const from = (location.state as { from?: Location })?.from?.pathname || '/dashboard';
+  const searchParams = new URLSearchParams(location.search);
+  const redirectParam = searchParams.get('redirect');
+  const from = (redirectParam && redirectParam.startsWith('/'))
+    ? redirectParam
+    : ((location.state as { from?: Location })?.from?.pathname || '/dashboard');
 
   const {
     register,

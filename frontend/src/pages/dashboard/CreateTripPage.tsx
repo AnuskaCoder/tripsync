@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Briefcase, ArrowLeft, Loader2, MapPin, Calendar, DollarSign, Users, Save, X } from 'lucide-react';
+import { Briefcase, ArrowLeft, Loader2, MapPin, Calendar, DollarSign, Save, X } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { cn } from '@/utils/cn';
@@ -62,8 +62,6 @@ export function CreateTripPage() {
       timezone: 'Asia/Kolkata',
     },
   });
-
-  const startDate = watch('startDate');
 
   const onSubmit = async (data: CreateTripForm) => {
     setIsSubmitting(true);

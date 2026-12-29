@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
-import { Briefcase, Plus, Search, Filter, Calendar, Users, DollarSign, MapPin, MoreVertical, ChevronDown, ChevronUp } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Briefcase, Plus, Search, Filter, Calendar, Users, DollarSign, MapPin, MoreVertical } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { formatDate, formatCurrency, cn } from '@/utils/cn';
 import { tripApi } from '@/services/tripApi';
-import type { TripSummary, PageResponse } from '@/types';
+import type { TripSummary } from '@/types';
 
 const statusOptions = ['ALL', 'DRAFT', 'ACTIVE', 'COMPLETED', 'ARCHIVED'];
 
@@ -16,11 +16,7 @@ export function MyTripsPage() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [pagination, setPagination] = useState({ page: 0, size: 20, totalElements: 0, totalPages: 0 });
 
-  useEffect(() => {
-    loadTrips();
-  }, [pagination.page]);
-
-  const loadTrips = async () => {
+  const loadTrips = useCallback(async () => {
     try {
       setIsLoading(true);
       const response = await tripApi.getMyTrips({
@@ -33,12 +29,16 @@ export function MyTripsPage() {
         totalElements: response.totalElements,
         totalPages: response.totalPages,
       }));
-    } catch (error) {
+    } catch {
       toast.error('Failed to load trips');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [pagination.page, pagination.size]);
+
+  useEffect(() => {
+    loadTrips();
+  }, [loadTrips]);
 
   const filteredTrips = trips.filter((trip) => {
     const matchesSearch = trip.title.toLowerCase().includes(search.toLowerCase()) ||

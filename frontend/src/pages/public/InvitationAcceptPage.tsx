@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Briefcase, Mail, Loader2, AlertCircle, CheckCircle, User, Lock } from 'lucide-react';
+import { Briefcase, Loader2, AlertCircle, CheckCircle, User, Lock } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { cn } from '@/utils/cn';
 import { authApi } from '@/services/authApi';
@@ -40,20 +40,13 @@ export function InvitationAcceptPage() {
   const {
     register,
     handleSubmit,
-    watch,
     formState: { errors },
   } = useForm<InvitationForm>({
     resolver: zodResolver(invitationSchema),
     defaultValues: { fullName: '', password: '', confirmPassword: '' },
   });
 
-  useEffect(() => {
-    if (token) {
-      fetchInvitation(token);
-    }
-  }, [token]);
-
-  const fetchInvitation = async (inviteToken: string) => {
+  const fetchInvitation = useCallback(async (inviteToken: string) => {
     try {
       const response = await api.get(`/v1/invitations/${inviteToken}`);
       setInvitation(response.data);
@@ -63,7 +56,13 @@ export function InvitationAcceptPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
+
+  useEffect(() => {
+    if (token) {
+      fetchInvitation(token);
+    }
+  }, [token, fetchInvitation]);
 
   const onSubmit = async (data: InvitationForm) => {
     if (!token || !invitation) return;

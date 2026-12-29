@@ -1,13 +1,14 @@
-import os
 import json
 import logging
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, AsyncGenerator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass
-from tenacity import retry, stop_after_attempt, wait_exponential
-import openai
+from typing import Any, cast
+
 import anthropic
 import google.generativeai as genai
+import openai
+from tenacity import retry, stop_after_attempt, wait_exponential
 
 logger = logging.getLogger(__name__)
 
@@ -22,30 +23,31 @@ class LLMMessage:
 class LLMResponse:
     content: str
     model: str
-    usage: Optional[Dict[str, int]] = None
-    finish_reason: Optional[str] = None
+    usage: dict[str, int] | None = None
+    finish_reason: str | None = None
+    tool_calls: list[dict[str, Any]] | None = None
 
 
 class LLMProvider(ABC):
     @abstractmethod
     async def complete(
         self,
-        messages: List[LLMMessage],
+        messages: list[LLMMessage],
         model: str,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
-        tools: Optional[List[Dict]] = None,
-        tool_choice: Optional[str] = None,
+        max_tokens: int | None = None,
+        tools: list[dict] | None = None,
+        tool_choice: str | None = None,
     ) -> LLMResponse:
         pass
 
     @abstractmethod
-    async def stream_complete(
+    def stream_complete(
         self,
-        messages: List[LLMMessage],
+        messages: list[LLMMessage],
         model: str,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
     ) -> AsyncGenerator[str, None]:
         pass
 
@@ -57,15 +59,15 @@ class OpenAIProvider(LLMProvider):
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
     async def complete(
         self,
-        messages: List[LLMMessage],
+        messages: list[LLMMessage],
         model: str,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
-        tools: Optional[List[Dict]] = None,
-        tool_choice: Optional[str] = None,
+        max_tokens: int | None = None,
+        tools: list[dict] | None = None,
+        tool_choice: str | None = None,
     ) -> LLMResponse:
         formatted_messages = [{"role": m.role, "content": m.content} for m in messages]
-        kwargs = {
+        kwargs: dict[str, Any] = {
             "model": model,
             "messages": formatted_messages,
             "temperature": temperature,
@@ -76,8 +78,17 @@ class OpenAIProvider(LLMProvider):
             kwargs["tools"] = tools
             kwargs["tool_choice"] = tool_choice or "auto"
 
-        response = await self.client.chat.completions.create(**kwargs)
+        response = await cast(Any, self.client.chat.completions).create(**kwargs)
         choice = response.choices[0]
+        tool_calls = None
+        if getattr(choice.message, "tool_calls", None):
+            tool_calls = [
+                {
+                    "name": tc.function.name,
+                    "arguments": tc.function.arguments,
+                }
+                for tc in choice.message.tool_calls
+            ]
         return LLMResponse(
             content=choice.message.content or "",
             model=response.model,
@@ -87,17 +98,18 @@ class OpenAIProvider(LLMProvider):
                 "total_tokens": response.usage.total_tokens if response.usage else 0,
             } if response.usage else None,
             finish_reason=choice.finish_reason,
+            tool_calls=tool_calls,
         )
 
     async def stream_complete(
         self,
-        messages: List[LLMMessage],
+        messages: list[LLMMessage],
         model: str,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
     ) -> AsyncGenerator[str, None]:
         formatted_messages = [{"role": m.role, "content": m.content} for m in messages]
-        stream = await self.client.chat.completions.create(
+        stream = await cast(Any, self.client.chat.completions).create(
             model=model,
             messages=formatted_messages,
             temperature=temperature,
@@ -116,12 +128,12 @@ class AnthropicProvider(LLMProvider):
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
     async def complete(
         self,
-        messages: List[LLMMessage],
+        messages: list[LLMMessage],
         model: str,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
-        tools: Optional[List[Dict]] = None,
-        tool_choice: Optional[str] = None,
+        max_tokens: int | None = None,
+        tools: list[dict] | None = None,
+        tool_choice: str | None = None,
     ) -> LLMResponse:
         system_prompt = ""
         formatted_messages = []
@@ -131,7 +143,7 @@ class AnthropicProvider(LLMProvider):
             else:
                 formatted_messages.append({"role": m.role, "content": m.content})
 
-        kwargs = {
+        kwargs: dict[str, Any] = {
             "model": model,
             "messages": formatted_messages,
             "temperature": temperature,
@@ -142,25 +154,37 @@ class AnthropicProvider(LLMProvider):
         if tools:
             kwargs["tools"] = tools
 
-        response = await self.client.messages.create(**kwargs)
+        response = await cast(Any, self.client.messages).create(**kwargs)
         content = " ".join([block.text for block in response.content if hasattr(block, "text")])
+        tool_calls = None
+        if hasattr(response, "content") and any(
+            getattr(b, "type", None) == "tool_use" for b in response.content
+        ):
+            tool_calls = [
+                {"name": b.name, "arguments": json.dumps(b.input)}
+                for b in response.content
+                if getattr(b, "type", None) == "tool_use"
+            ]
         return LLMResponse(
             content=content,
             model=response.model,
             usage={
                 "prompt_tokens": response.usage.input_tokens if response.usage else 0,
                 "completion_tokens": response.usage.output_tokens if response.usage else 0,
-                "total_tokens": (response.usage.input_tokens + response.usage.output_tokens) if response.usage else 0,
+                "total_tokens": (
+                    response.usage.input_tokens + response.usage.output_tokens
+                ),
             } if response.usage else None,
             finish_reason=response.stop_reason,
+            tool_calls=tool_calls,
         )
 
     async def stream_complete(
         self,
-        messages: List[LLMMessage],
+        messages: list[LLMMessage],
         model: str,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
     ) -> AsyncGenerator[str, None]:
         system_prompt = ""
         formatted_messages = []
@@ -170,7 +194,7 @@ class AnthropicProvider(LLMProvider):
             else:
                 formatted_messages.append({"role": m.role, "content": m.content})
 
-        stream = await self.client.messages.create(
+        stream = await cast(Any, self.client.messages).create(
             model=model,
             messages=formatted_messages,
             temperature=temperature,
@@ -191,12 +215,12 @@ class GeminiProvider(LLMProvider):
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
     async def complete(
         self,
-        messages: List[LLMMessage],
+        messages: list[LLMMessage],
         model: str,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
-        tools: Optional[List[Dict]] = None,
-        tool_choice: Optional[str] = None,
+        max_tokens: int | None = None,
+        tools: list[dict] | None = None,
+        tool_choice: str | None = None,
     ) -> LLMResponse:
         formatted_messages = []
         for m in messages:
@@ -218,15 +242,17 @@ class GeminiProvider(LLMProvider):
         return LLMResponse(
             content=response.text or "",
             model=model,
-            finish_reason=response.candidates[0].finish_reason.name if response.candidates else None,
+            finish_reason=(
+                response.candidates[0].finish_reason.name if response.candidates else None
+            ),
         )
 
     async def stream_complete(
         self,
-        messages: List[LLMMessage],
+        messages: list[LLMMessage],
         model: str,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
     ) -> AsyncGenerator[str, None]:
         formatted_messages = []
         for m in messages:
@@ -235,7 +261,10 @@ class GeminiProvider(LLMProvider):
             elif m.role == "assistant":
                 formatted_messages.append({"role": "model", "parts": [m.content]})
 
-        generation_config = genai.GenerationConfig(temperature=temperature, max_output_tokens=max_tokens)
+        generation_config = genai.GenerationConfig(
+            temperature=temperature,
+            max_output_tokens=max_tokens,
+        )
         model_instance = self.client(model_name=model, generation_config=generation_config)
         response = await model_instance.generate_content_async(formatted_messages, stream=True)
         async for chunk in response:
@@ -244,11 +273,11 @@ class GeminiProvider(LLMProvider):
 
 
 class LLMClient:
-    def __init__(self):
-        self.providers: Dict[str, LLMProvider] = {}
+    def __init__(self) -> None:
+        self.providers: dict[str, LLMProvider] = {}
         self._initialize_providers()
 
-    def _initialize_providers(self):
+    def _initialize_providers(self) -> None:
         from app.core.config import get_settings
         settings = get_settings()
 
@@ -262,7 +291,8 @@ class LLMClient:
     def get_provider(self, provider_name: str) -> LLMProvider:
         provider = self.providers.get(provider_name)
         if not provider:
-            raise ValueError(f"Provider {provider_name} not available. Available: {list(self.providers.keys())}")
+            available = list(self.providers.keys())
+            raise ValueError(f"Provider {provider_name} not available. Available: {available}")
         return provider
 
     def get_default_provider(self) -> LLMProvider:
@@ -277,13 +307,13 @@ class LLMClient:
 
     async def complete(
         self,
-        messages: List[LLMMessage],
-        provider: Optional[str] = None,
-        model: Optional[str] = None,
+        messages: list[LLMMessage],
+        provider: str | None = None,
+        model: str | None = None,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
-        tools: Optional[List[Dict]] = None,
-        tool_choice: Optional[str] = None,
+        max_tokens: int | None = None,
+        tools: list[dict] | None = None,
+        tool_choice: str | None = None,
     ) -> LLMResponse:
         from app.core.config import get_settings
         settings = get_settings()
@@ -303,11 +333,11 @@ class LLMClient:
 
     async def stream_complete(
         self,
-        messages: List[LLMMessage],
-        provider: Optional[str] = None,
-        model: Optional[str] = None,
+        messages: list[LLMMessage],
+        provider: str | None = None,
+        model: str | None = None,
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
     ) -> AsyncGenerator[str, None]:
         from app.core.config import get_settings
         settings = get_settings()

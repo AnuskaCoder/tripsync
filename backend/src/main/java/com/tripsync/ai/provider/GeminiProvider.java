@@ -26,13 +26,13 @@ public class GeminiProvider implements AiProvider {
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
 
-    @Value("${ai.gemini.api-key:}")
+    @Value("${app.ai.gemini.api-key:}")
     private String apiKey;
 
-    @Value("${ai.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}")
+    @Value("${app.ai.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}")
     private String baseUrl;
 
-    @Value("${ai.gemini.default-model:gemini-1.5-pro}")
+    @Value("${app.ai.gemini.default-model:gemini-1.5-pro}")
     private String defaultModel;
 
     @Override
