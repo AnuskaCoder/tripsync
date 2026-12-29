@@ -12,6 +12,7 @@ COPY src/ src/
 RUN mvn package -DskipTests -B
 
 FROM eclipse-temurin:21-jre-alpine
+LABEL org.opencontainers.image.source="https://github.com/AnuskaCoder/Tripsync"
 
 WORKDIR /app
 
